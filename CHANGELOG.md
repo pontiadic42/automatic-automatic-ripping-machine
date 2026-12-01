@@ -5,6 +5,11 @@
 A2RM has no version numbers of its own yet; changes are listed by date. The Docker image still reports ARM's version
 (`VERSION`, 2.24.4). See [docs/ARM-vs-A2RM.md](docs/ARM-vs-A2RM.md) for the full picture.
 
+### 2026-12-01
+- **Scan a case:** take a photo of the barcode on a disc's case (or type its numbers) on Home; A2RM looks it up
+  (TheDiscDB, then a UPC database and TMDb) and the next disc you insert gets that title. The barcode is read on
+  your phone; only the digits are looked up. Settings > A2RM > Identification.
+
 ### 2026-11-25
 - **Screenshots** on the README and the ARM vs A2RM page, from a demo install with made-up discs
   (`scripts/screenshot-demo`).

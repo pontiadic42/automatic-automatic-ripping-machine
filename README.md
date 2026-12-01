@@ -50,6 +50,9 @@ From a demo install with made-up discs (see [scripts/screenshot-demo](scripts/sc
   disc's main title.
 - **Remembers discs.** A disc without a label that was identified before (same DVD fingerprint) gets its earlier
   title automatically.
+- **Scan a case** (Home): take a photo of the barcode on the case, or type its numbers, before the disc goes in.
+  A2RM looks it up (TheDiscDB knows the exact release; otherwise a UPC database plus a TMDb search) and the next
+  disc in that drive gets the title, unless its label clearly says something else.
 - **Phone notifications through [ntfy](https://ntfy.sh)** with "Yes, that's it" and "Pick the title" buttons.
 - **"Start now"** (home page, job page, phone) ends the manual wait and rips with the current title.
 - **TV shows:** search results say which show is which (years, seasons, network, country); you can pick the season

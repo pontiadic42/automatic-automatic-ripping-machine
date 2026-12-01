@@ -45,6 +45,13 @@ Moving back to ARM: point an ARM 2.24.4 image at the same volumes. ARM ignores A
 | Title-card OCR | Not used | Optional (`TITLE_OCR`, off): Tesseract reads the opening minutes on your server and suggests a TMDb match |
 | TV shows | Movie or TV comes from the first search result | Movie/TV switch on the job, search results that tell shows apart (years, seasons, network), season and first-episode choice |
 
+**Scan a case (all A2RM).** On Home, take a photo of the barcode on a disc's case or type its numbers; the photo is
+read in your browser (no camera permission or HTTPS needed) and only the digits go to A2RM. It looks them up in
+TheDiscDB, which knows the exact release and its discs, and otherwise in a UPC database followed by a TMDb search.
+"Use for the next disc" keeps the result for one drive or any drive for `BARCODE_WAIT_MINUTES` (30); the next disc
+there gets that title with full confidence, unless its label clearly names something else, in which case a banner
+asks. Settings: `BARCODE_SCAN`, `BARCODE_DISCDB`, `BARCODE_UPCDB`, `BARCODE_WAIT_MINUTES`.
+
 ## Which titles get ripped
 
 ARM rips every title over `MINLENGTH` (or only the main feature with `MAINFEATURE: true`). On many discs that means
@@ -198,12 +205,13 @@ A2RM also carries fixes that other people offered to ARM and ARM hasn't merged y
 |---|---|---|
 | OMDb / TMDb | Title lookup | Same, plus runtimes, TV seasons and episode lengths from TMDb |
 | ARM disc-ID database (`JSON_URL`) | Optional | Same |
-| TheDiscDB | No | Only with `DISCDB_LOOKUP` (sends a hash of file sizes) |
+| TheDiscDB | No | Only with `DISCDB_LOOKUP` (sends a hash of file sizes); when you scan a case, its barcode digits (`BARCODE_DISCDB`) |
+| upcitemdb.com | No | When you scan a case TheDiscDB doesn't know: its barcode digits (`BARCODE_UPCDB`) |
 | ntfy | No | Only with `NTFY_SERVER` (your own server or ntfy.sh) |
 | Jellyfin, tinyMediaManager | No | Only with `JELLYFIN_URL` / `TMM_URL` (your own servers) |
 | makemkv.com | Not at build time | At build time, to get the current MakeMKV |
 
-Nothing else leaves your network. Title-card OCR runs locally.
+Nothing else leaves your network. Title-card OCR runs locally, and a scanned barcode is read in your browser.
 
 ## Every A2RM setting
 
@@ -216,7 +224,8 @@ All in `arm.yaml`, added on first start, and in the web UI under **Settings** (t
   `ARM_PHONE_URL` ("")
 - **Identification:** `CONFIDENCE_ENABLED` (on), `CONFIDENCE_NOTIFY_BELOW` (70), `CONFIDENCE_SKIP_WAIT_ABOVE` (90),
   `LOW_CONFIDENCE_WAIT_TIME` (900 s), `LOW_CONFIDENCE_ACTION` (unidentified), `START_NOW_BUTTONS` (on),
-  `DISCDB_LOOKUP` (off), `DISCDB_URL`, `TITLE_OCR` (off), `RUNTIME_MATCHING` (on)
+  `DISCDB_LOOKUP` (off), `DISCDB_URL`, `BARCODE_SCAN` (on), `BARCODE_DISCDB` (on), `BARCODE_UPCDB` (on),
+  `BARCODE_WAIT_MINUTES` (30), `TITLE_OCR` (off), `RUNTIME_MATCHING` (on)
 - **Before ripping:** `ALREADY_RIPPED_ACTION` (notify), `MIN_FREE_GB_DVD` (20), `MIN_FREE_GB_BLURAY` (80),
   `DISK_SPACE_ACTION` (wait)
 - **Titles:** `TITLE_ANALYSIS` (on), `KEEP_ALTERNATE_CUTS` (on), `SKIP_DUPLICATE_TITLES` (on), `ORGANIZE_EXTRAS` (on),
