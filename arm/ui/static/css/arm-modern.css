@@ -379,3 +379,25 @@ html[data-theme="dark"] { --arm-hero-shade: rgba(20, 22, 26, .86); }
 .arm-id-pick-poster { width: 260px; max-width: 70vw; border-radius: 8px; }
 .arm-id-pick h3 { font-size: 18px; margin: 0 0 4px; }
 .arm-lib-block { margin-bottom: 14px; }
+
+/* C47: Scan a case */
+.arm-link { background: none; border: 0; padding: 0; color: var(--arm-accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.arm-head #armScanCase { font-size: 13px; }
+.arm-scan { display: flex; flex-direction: column; gap: 10px; }
+.arm-scan-drive { font-size: 13px; color: var(--arm-muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
+.arm-scan-drive select { font-size: 13px; padding: 3px 6px; border: 1px solid var(--arm-border-strong); border-radius: 6px; background: var(--arm-surface); color: var(--arm-text); }
+.arm-scan-photo { justify-content: center; font-size: 15px; padding: 12px; cursor: pointer; margin: 0; }
+.arm-scan-or { font-size: 12px; text-align: center; margin: 0; }
+.arm-scan-digits { display: flex; gap: 8px; }
+.arm-scan-digits input { flex: 1; min-width: 0; font-size: 16px; letter-spacing: 1px; padding: 6px 10px; border: 1px solid var(--arm-border-strong); border-radius: 7px; background: var(--arm-surface); color: var(--arm-text); }
+.arm-scan-status { font-size: 13px; margin: 0; min-height: 1em; color: var(--arm-muted); }
+.arm-scan-status.bad { color: var(--arm-danger); }
+.arm-scan-card { display: flex; gap: 14px; align-items: flex-start; border: 1px solid var(--arm-border); border-radius: var(--arm-radius); padding: 12px; }
+.arm-scan-poster { width: 92px; flex: none; border-radius: 6px; aspect-ratio: 2 / 3; object-fit: cover; }
+.arm-scan-noposter { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; padding: 6px; background: var(--arm-bg); color: var(--arm-muted); }
+.arm-scan-name { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+.arm-scan-meta { font-size: 12px; margin: 0 0 2px; }
+.arm-scan-card .arm-actions { margin-top: 10px; }
+.arm-scan-others { display: flex; flex-wrap: wrap; gap: 6px; }
+.arm-scan-others .arm-btn-small { margin-left: 0; }
+.arm-scan-chip { background: var(--arm-accent-bg); color: var(--arm-accent-text); margin-bottom: 10px; }

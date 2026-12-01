@@ -99,6 +99,41 @@ def _deletable_folder(job):
     return None if others else folder
 
 
+@route_automation.route('/automation/barcode', methods=['POST'])
+@login_required
+def barcode_action():
+    """
+    Home > Scan a case (C47). lookup: what a barcode is; use: wait for the next disc with that title
+    (pick = which result, 0 = the main one, 1.. = the alternatives); cancel: drop a waiting scan.
+    The phone reads the barcode; only the digits arrive here.
+    """
+    from arm.automation import barcode
+    if not settings.get("BARCODE_SCAN"):
+        return {"success": False, "message": "Scanning cases is turned off (Settings > A2RM > Identification)."}
+    action = request.form.get("action", "")
+    try:
+        if action == "lookup":
+            return {"success": True, "result": barcode.lookup(request.form.get("code", ""))}
+        if action == "use":
+            found = barcode.lookup(request.form.get("code", ""))
+            pick = request.form.get("pick", type=int) or 0
+            if 0 < pick <= len(found.get("others") or []):
+                found = dict(found, **found["others"][pick - 1], edition="", format=found.get("format", ""))
+            drive = request.form.get("drive", "any")
+            scan = barcode.add_pending(found, drive)
+            where = "the next disc" if drive == "any" else f"the next disc in {drive.replace('/dev/', '')}"
+            minutes = settings.get("BARCODE_WAIT_MINUTES") or 30
+            return {"success": True, "scan": scan,
+                    "message": f"{where.capitalize()} will be {scan['title']} ({scan['year']}). "
+                               f"Insert it within {minutes} minutes."}
+        if action == "cancel":
+            barcode.cancel(request.form.get("id", ""))
+            return {"success": True, "message": "Scan dropped."}
+    except barcode.BarcodeError as error:
+        return {"success": False, "message": str(error)}
+    return {"success": False, "message": "Unknown action"}, 400
+
+
 @route_automation.route('/automation/job_action', methods=['POST'])
 @login_required
 def job_action():

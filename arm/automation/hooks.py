@@ -5,8 +5,8 @@ than failing the rip (except where stopping is the point: skip, no disk space).
 """
 import logging
 
-from arm.automation import (confidence, discdb, hwcheck, jellyfin, mkvcheck, nfo, notify, ocr, organize, prechecks,
-                            settings, store, titles, unidentified)
+from arm.automation import (barcode, confidence, discdb, hwcheck, jellyfin, mkvcheck, nfo, notify, ocr, organize,
+                            prechecks, settings, store, titles, unidentified)
 
 JobSkipped = prechecks.JobSkipped
 
@@ -31,6 +31,7 @@ def disc_hash(job):
 def after_identify(job):
     """Right after identification: score it, check for an earlier rip and for disk space"""
     store.update_job(job.job_id, label=job.label)
+    _safely("scanned case barcode", barcode.apply_pending, job)  # C47
     _safely("TheDiscDB", discdb.lookup, job)
     _safely("title spelling", confidence.prefer_tmdb_title, job)
     result = _safely("confidence", confidence.assess, job)

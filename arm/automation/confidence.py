@@ -317,7 +317,9 @@ def assess(job):
     if not settings.get("CONFIDENCE_ENABLED") or job.disctype not in ("dvd", "bluray"):
         return None
     if job.title_manual:
-        result = {"score": 100, "reasons": ["You set the title"], "level": "high"}
+        scanned = store.load_job(job.job_id).get("barcode") or {}
+        reason = f"From the case's barcode ({scanned.get('code')})" if scanned.get("used") else "You set the title"
+        result = {"score": 100, "reasons": [reason], "level": "high"}
         store.update_job(job.job_id, confidence=result)
         return result
     try:

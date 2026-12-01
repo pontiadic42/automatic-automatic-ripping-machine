@@ -177,13 +177,44 @@
         return html;
     }
 
+    // C47: barcode scans waiting for their disc (null when scanning is off)
+    function scans() {
+        return dashboard && Array.isArray(dashboard.scans) ? dashboard.scans : null;
+    }
+
+    function scanName(scan) {
+        return scan.title + (scan.year ? ` (${scan.year})` : "") + (scan.edition ? `, ${scan.edition}` : "");
+    }
+
+    function emptyHint(drive) {
+        const list = scans();
+        if (list === null) {
+            return "Empty · insert a disc to start";
+        }
+        const waiting = list.find(function (s) { return s.drive === drive.mount; });
+        if (waiting) {
+            return `Waiting for <b>${esc(scanName(waiting))}</b> · insert it to start`;
+        }
+        return `Empty · insert a disc to start · <button type="button" class="arm-link" data-scan-drive="${esc(drive.mount)}">Scan its case first</button>`;
+    }
+
+    function scansHtml() {
+        return (scans() || []).map(function (scan) {
+            const where = scan.drive === "any" ? "the next disc" : `the next disc in ${scan.drive.replace("/dev/", "")}`;
+            const minutes = Math.max(1, Math.round((scan.expires * 1000 - Date.now()) / 60000));
+            return `<div class="arm-attn arm-scan-chip"><span>Scanned: <b>${esc(scanName(scan))}</b> will be used for ${esc(where)}
+                <span class="arm-faint">(${minutes} min left)</span></span>
+                <span class="arm-attn-actions"><button type="button" class="arm-btn" data-scan-cancel="${esc(scan.id)}">Cancel</button></span></div>`;
+        }).join("");
+    }
+
     function bayHtml(drive, job) {
         if (!job) {
             return `<div class="arm-card arm-bay empty">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                     <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
                 <div><div style="font-size:14px">${esc(driveName(drive))}</div>
-                <div class="arm-faint arm-empty-hint" style="font-size:12px">Empty · insert a disc to start</div></div></div>`;
+                <div class="arm-faint arm-empty-hint" style="font-size:12px">${emptyHint(drive)}</div></div></div>`;
         }
         const pct = progressOf(job);
         const showBar = pct !== null && phaseOf(job) > 0;
@@ -430,6 +461,8 @@
         setHtml("armProcessing", processing.map(rowHtml).join(""));
         $("#armProcessing").toggle(processing.length > 0);
         setHtml("armAttention", attentionHtml(jobs, dashboard ? dashboard.recent : []));
+        setHtml("armScans", scansHtml());
+        $("#armScanCase").prop("hidden", scans() === null);
         if (dashboard) {
             setHtml("armRecent", recentHtml(dashboard.recent));
             setHtml("armStats", statsHtml(dashboard.stats));
@@ -461,6 +494,7 @@
         $.ajax({url: "/json?mode=dashboard", dataType: "json", timeout: 20000}).done(function (data) {
             if (data && data.drives) {
                 dashboard = data;
+                window.ARM_DRIVES = data.drives;
                 render();
             }
         });
@@ -471,6 +505,7 @@
             activeTab("home");
         }
         $(document).on("click", "[data-job-action]", function () { jobAction(this); });
+        $(document).on("arm:refresh", function () { refreshDashboard(); refreshJobs(); });
         $("#exampleModal").on("show.bs.modal", function (event) {
             modalHref = $(event.relatedTarget).data("href") || "";
         });

@@ -20,13 +20,40 @@
             </div>
         </div>
     </div>
+    <!-- C47: scan a case's barcode (photo or typed digits); the barcode is read here in the browser -->
+    <div class="modal fade" id="armScanSheet" tabindex="-1" role="dialog" aria-labelledby="armScanTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="armScanTitle">Scan a case</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body arm-scan">
+                    <label class="arm-scan-drive">Use it for
+                        <select id="armScanDrive"><option value="any">the next disc in any drive</option></select></label>
+                    <label class="arm-btn arm-btn-primary arm-scan-photo">Take a photo of the barcode
+                        <input type="file" id="armScanPhoto" accept="image/*" capture="environment" hidden></label>
+                    <p class="arm-faint arm-scan-or">or type the numbers under the barcode</p>
+                    <form id="armScanForm" class="arm-scan-digits">
+                        <input type="text" id="armScanCode" inputmode="numeric" autocomplete="off" maxlength="16"
+                               placeholder="e.g. 025192107696" aria-label="Barcode numbers">
+                        <button type="submit" class="arm-btn">Look up</button>
+                    </form>
+                    <p id="armScanStatus" class="arm-scan-status" role="status"></p>
+                    <div id="armScanResult"></div>
+                </div>
+            </div>
+        </div>
+    </div>
     <div id="message1" class="alert alert-success d-none" role="status"><h4 class="alert-heading"></h4></div>
 
     <section class="arm-section">
         <div class="arm-head">
             <h1>Drives</h1>
             <span class="arm-head-right arm-faint" id="armUpdated">Loading…</span>
+            <button type="button" class="arm-btn" id="armScanCase" hidden data-scan-drive="any">Scan a case</button>
         </div>
+        <div id="armScans"></div>
         <div id="armAttention"></div>
         <div id="armBays" class="arm-bays"></div>
         <div id="armProcessing" class="arm-card" style="margin-top: 14px; display: none;"></div>
@@ -48,5 +75,6 @@
     </script>
     <script type="application/javascript" src="static/js/common.js"></script>
     <script type="application/javascript" src="static/js/dashboard.js"></script>
+    <script type="application/javascript" src="static/js/barcode_scan.js"></script>
 {% endblock %}
 {% block js %}{{ super() }}{% endblock %}

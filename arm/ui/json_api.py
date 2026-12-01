@@ -728,7 +728,16 @@ def get_dashboard():
     }
     return {'success': True, 'mode': 'dashboard', 'drives': drives,
             'recent': [_job_summary(job) for job in recent], 'stats': stats,
-            'automation': _automation_summary()}
+            'automation': _automation_summary(), 'scans': _waiting_scans()}
+
+
+def _waiting_scans():
+    """Barcode scans waiting for their disc (C47); None when scanning is turned off"""
+    from arm.automation import barcode, settings
+    if not settings.get("BARCODE_SCAN"):
+        return None
+    return [{key: scan.get(key) for key in ("id", "drive", "title", "year", "edition", "expires")}
+            for scan in barcode.pending()]
 
 
 def _automation_summary():

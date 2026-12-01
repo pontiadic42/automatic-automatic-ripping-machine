@@ -72,6 +72,17 @@ SCHEMA = (
             "contacts an outside service."),
     Setting("DISCDB_URL", "https://thediscdb.com/graphql", "str", "identify", "TheDiscDB address",
             "GraphQL address used for the lookup."),
+    Setting("BARCODE_SCAN", True, "bool", "identify", "\"Scan a case\" buttons",
+            "Home shows \"Scan a case\": take a photo of the barcode on a disc's case (or type its numbers) and the "
+            "next disc you insert gets that title, unless its label clearly says something else. The barcode is "
+            "read on your phone; only the digits are looked up, and only when you scan."),
+    Setting("BARCODE_DISCDB", True, "bool", "identify", "Look barcodes up in TheDiscDB",
+            "Ask thediscdb.com about the barcode first: it knows the exact release, edition and discs."),
+    Setting("BARCODE_UPCDB", True, "bool", "identify", "Look barcodes up in a UPC database",
+            "If TheDiscDB doesn't know it, ask upcitemdb.com for the product name (free, about 100 lookups a day) "
+            "and search TMDb for it."),
+    Setting("BARCODE_WAIT_MINUTES", 30, "int", "identify", "A scan waits for its disc (minutes)",
+            "How long a scan waits for the next disc before it's dropped."),
     Setting("TITLE_OCR", False, "bool", "identify", "Read the title card (OCR)",
             "When A2RM isn't sure about a disc, read the text on frames from the first 5 minutes of the main "
             "file with Tesseract (on this server) and search TMDb for it; a match with the right runtime "

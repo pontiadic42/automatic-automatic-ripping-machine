@@ -456,6 +456,29 @@ DISCDB_LOOKUP: false
 # GraphQL address used for the lookup.
 DISCDB_URL: "https://thediscdb.com/graphql"
 
+# BARCODE_SCAN
+# "Scan a case" buttons.
+# Home shows "Scan a case": take a photo of the barcode on a disc's case (or type its numbers) and the
+# next disc you insert gets that title, unless its label clearly says something else. The barcode is
+# read on your phone; only the digits are looked up, and only when you scan.
+BARCODE_SCAN: true
+
+# BARCODE_DISCDB
+# Look barcodes up in TheDiscDB.
+# Ask thediscdb.com about the barcode first: it knows the exact release, edition and discs.
+BARCODE_DISCDB: true
+
+# BARCODE_UPCDB
+# Look barcodes up in a UPC database.
+# If TheDiscDB doesn't know it, ask upcitemdb.com for the product name (free, about 100 lookups a day)
+# and search TMDb for it.
+BARCODE_UPCDB: true
+
+# BARCODE_WAIT_MINUTES
+# A scan waits for its disc (minutes).
+# How long a scan waits for the next disc before it's dropped.
+BARCODE_WAIT_MINUTES: 30
+
 # TITLE_OCR
 # Read the title card (OCR).
 # When ARM isn't sure about a disc, read the text on frames from the first 5 minutes of the main file
