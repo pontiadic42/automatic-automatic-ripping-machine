@@ -5,6 +5,11 @@
 A2RM has no version numbers of its own yet; changes are listed by date. The Docker image still reports ARM's version
 (`VERSION`, 2.24.4). See [docs/ARM-vs-A2RM.md](docs/ARM-vs-A2RM.md) for the full picture.
 
+### 2026-12-02
+- **TV episodes:** a folder with several discs' episodes is numbered disc by disc; the file editor's preview checks
+  the numbers and lengths against TMDb; a title past the season's last episode that matches a special from that
+  season (a Christmas special on the last disc) is filed as S00Exx in Specials, at rip time and in the editor.
+
 ### 2026-12-01
 - **Scan a case:** take a photo of the barcode on a disc's case (or type its numbers) on Home; A2RM looks it up
   (TheDiscDB, then a UPC database and TMDb) and the next disc you insert gets that title. The barcode is read on

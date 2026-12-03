@@ -67,7 +67,7 @@ A2RM reads MakeMKV's title information first (`TITLE_ANALYSIS`) and classes each
 | Duplicate (copy protection) | Skipped (`SKIP_DUPLICATE_TITLES`) |
 | "Play all" | Skipped. Found by length: 2+ other titles add up to it |
 | Extra | Ripped into `extras/` with a readable name (`ORGANIZE_EXTRAS`) |
-| TV episode | Named `Show S01E03.mkv` in `Season 01/`, matched from TMDb's episode runtimes or TheDiscDB (`TV_EPISODE_MATCHING`) |
+| TV episode | Named `Show S01E03.mkv` in `Season 01/`, matched from TMDb's episode runtimes or TheDiscDB (`TV_EPISODE_MATCHING`); a special from that season (e.g. a Christmas special on the last disc) goes to `Specials/` as `S00Exx` |
 
 ## Names and folders
 
@@ -122,6 +122,10 @@ ARM) didn't make. It flags ARM's numbered copy folders, loose files, MakeMKV nam
 and the same title in more than one folder. Per item you can set the type, title, year, IMDb id, season and the role
 of each file, preview every move, apply, and undo. Merges never overwrite anything. Removed items go to a trash folder
 that is only emptied when you confirm.
+
+For TV, episodes from several discs in one folder are numbered disc by disc, and the preview checks the numbers and
+lengths against TMDb's season (an episode past the last one, or one far from its runtime, gets a note); a file that
+matches one of the season's specials goes to `Specials/`.
 
 Movie files can get an edition label (Theatrical, Extended cut, Director's cut, Unrated, Special edition, Remastered,
 IMAX, or your own text): Apply names them `Title (Year) - Extended cut.mkv`, which Jellyfin shows as versions of one
