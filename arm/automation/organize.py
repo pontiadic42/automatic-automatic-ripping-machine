@@ -10,6 +10,7 @@ Putting finished files where they belong, with names Jellyfin understands:
 Each file's length is checked against its disc title first. Also: moving a finished
 job's files when its title is corrected later.
 """
+import datetime
 import json
 import logging
 import os
@@ -122,6 +123,60 @@ def match_episodes(job, episodes):
     return _discdb_numbers(job, episodes) or _match_tmdb_episodes(job, episodes)
 
 
+SPECIAL_AFTER_DAYS = 62  # a season's specials: aired from its first episode to two months after its last
+
+
+def season_specials(tv_id, season_episodes):
+    """TMDb specials (season 0) that aired during this season or within two months after it"""
+    from arm.automation import tmdb
+    dates = sorted(e["air_date"] for e in season_episodes if e.get("air_date"))
+    if not dates:
+        return []
+    try:
+        first = datetime.date.fromisoformat(dates[0])
+        last = datetime.date.fromisoformat(dates[-1]) + datetime.timedelta(days=SPECIAL_AFTER_DAYS)
+    except ValueError:
+        return []
+    found = []
+    for episode in (tmdb.season(tv_id, 0) or {}).get("episodes") or []:
+        try:
+            aired = datetime.date.fromisoformat(episode.get("air_date") or "")
+        except ValueError:
+            continue
+        if first <= aired <= last and episode.get("runtime"):
+            found.append(episode)
+    return found
+
+
+SPECIAL_APART_MINUTES = 8  # a special has to stand out from the season's usual episode length
+
+
+def typical_runtime(season_episodes):
+    """The season's usual episode length (median), or None"""
+    lengths = sorted(e["runtime"] for e in season_episodes if e.get("runtime"))
+    return lengths[len(lengths) // 2] if lengths else None
+
+
+def match_special(minutes, specials, taken=(), typical=None):
+    """
+    The special whose runtime is closest to this length (within 5 min or 15%), or None. With the season's
+    usual episode length, a file or special close to it isn't taken for a special (it's more likely an
+    episode numbered wrong).
+    """
+    if typical and abs(minutes - typical) < SPECIAL_APART_MINUTES:
+        return None
+    best = None
+    for episode in specials:
+        if episode["episode_number"] in taken:
+            continue
+        if typical and abs(episode["runtime"] - typical) < SPECIAL_APART_MINUTES:
+            continue
+        diff = abs(minutes - episode["runtime"])
+        if diff <= max(5, 0.15 * episode["runtime"]) and (best is None or diff < best[0]):
+            best = (diff, episode)
+    return best[1] if best else None
+
+
 def _first_episode(key, disc, chosen, label_season, count):
     """The episode number of the disc's first episode title, or None when it can't be known"""
     progress = store.load_state().get("tv_progress", {})
@@ -169,12 +224,20 @@ def _match_tmdb_episodes(job, episodes):
         return {}, (f"Disc {disc} of a set, but the label doesn't say which disc of season {season} it is. "
                     "Pick the first episode on this disc on the job page")
     runtimes = {e["episode_number"]: e.get("runtime") for e in tmdb_episodes}
-    numbers = {}
+    numbers, specials = {}, []
     checked = matched = 0
     for offset, title in enumerate(sorted(episodes, key=lambda d: d["tid"])):
         number = start + offset
         if number not in runtimes:
-            return {}, f"Season {season} has no episode {number} on TMDb"
+            # Past the season's last episode: a special that aired with this season (C57: a Christmas
+            # special on a season's last disc), else the numbering can't be right
+            special = match_special(title["seconds"] / 60, season_specials(tv_id, tmdb_episodes),
+                                    [n for s, n in numbers.values() if s == 0], typical_runtime(tmdb_episodes))
+            if special is None:
+                return {}, f"Season {season} has no episode {number} on TMDb"
+            numbers[title["tid"]] = (0, special["episode_number"])
+            specials.append(special.get("name") or f"special {special['episode_number']}")
+            continue
         numbers[title["tid"]] = (season, number)
         if runtimes[number]:
             checked += 1
@@ -184,7 +247,11 @@ def _match_tmdb_episodes(job, episodes):
     if checked and matched / checked < 0.6:
         return {}, f"Title lengths don't line up with season {season}'s episodes from episode {start}"
     progress = store.load_state().get("tv_progress", {})
-    progress[f"tv:{tv_id}:{season}"] = start + len(episodes)
+    progress[f"tv:{tv_id}:{season}"] = start + len(episodes) - len(specials)
+    if specials:
+        regular = [n for s, n in numbers.values() if s == season]
+        span = f"episodes {min(regular)}-{max(regular)}, " if regular else ""
+        return numbers, f"Season {season}, {span}plus the special {', '.join(specials)}"
     store.update_state(tv_progress=progress)
     first, last = min(n for _s, n in numbers.values()), max(n for _s, n in numbers.values())
     return numbers, f"Season {season}, episodes {first}-{last}"

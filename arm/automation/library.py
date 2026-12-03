@@ -433,8 +433,12 @@ def plan(item_id, values, roles=None, editions=None):
         names = _movie_names(videos, roles, job, old_stem, naming, editions)
     else:
         editions = {}
-        names = _tv_names(videos, roles, job, values, naming)
+        sort_key = episode_sort_key(_disc_keys(base))
+        names = _tv_names(videos, roles, job, values, naming, sort_key)
     notes = []
+    if values["kind"] == "series" and values["season"] is not None:
+        episodes = sorted((rel for rel in videos if roles.get(rel) == "episode"), key=sort_key)
+        notes += _check_episodes(values, job, names, episodes, base, naming)
     if values["kind"] == "series" and values["season"] is None and any(r == "episode" for r in roles.values()):
         notes.append("No season given: episode files keep their names.")
     if os.path.isdir(target_dir) and os.path.normpath(target_dir) != os.path.normpath(base):
@@ -528,10 +532,83 @@ def _edition(stem, old_stem, name):
     return f"Version {int(tid.group(1))}" if tid else stem
 
 
-def _tv_names(videos, roles, job, values, naming):
+def _disc_keys(base):
+    """
+    {file relative to base: (disc number, job id, title number)} for files A2RM jobs filed here. A folder
+    with several discs' episodes is numbered disc by disc (C57: sorting "title 0", "title 0 (2)", "title 1"...
+    across two discs made their episodes alternate).
+    """
+    from arm.automation import organize
+    keys = {}
+    folder = os.path.join(store.base_dir(), "jobs")
+    if not os.path.isdir(folder):
+        return keys
+    prefix = os.path.normpath(base) + os.sep
+    for name in os.listdir(folder):
+        if not name.endswith(".json") or not name[:-5].isdigit():
+            continue
+        data = store.load_job(int(name[:-5]))
+        disc = organize.season_and_disc(data.get("label") or "")[1]
+        for entry in data.get("files") or []:
+            path = os.path.normpath(entry.get("file") or "")
+            if path.startswith(prefix) and entry.get("tid") is not None:
+                keys[os.path.relpath(path, base).replace("\\", "/")] = (
+                    disc if disc is not None else 9999, int(name[:-5]), int(entry["tid"]))
+    return keys
+
+
+def episode_sort_key(keys):
+    """Files a job filed: by disc, job, title; then the rest by SxxEyy / MakeMKV title number / name"""
+    def key(rel):
+        return (0,) + keys[rel] if rel in keys else (1,) + _episode_order(rel)
+    return key
+
+
+def _check_episodes(values, job, names, episodes, base, naming):
+    """
+    Compare the planned episode numbers with TMDb's season (C57): numbers past the season's last episode
+    (a matching special goes to Specials instead) and lengths far from TMDb's runtime. Returns notes.
+    """
+    from arm.automation import organize, tmdb
+    try:
+        found = tmdb.find_by_imdb(values["imdb_id"]) if values.get("imdb_id") else None
+        season_data = tmdb.season(found[1], values["season"]) if found and found[0] == "tv" else None
+    except Exception as error:  # noqa: BLE001 - the preview works without it
+        logging.info(f"Library: couldn't check the episodes on TMDb: {error}")
+        return []
+    if not season_data:
+        return []
+    known = {e["episode_number"]: e for e in season_data.get("episodes") or []}
+    notes, specials, taken = [], None, []
+    for offset, rel in enumerate(episodes):
+        number, name = values["first_episode"] + offset, os.path.basename(rel)
+        minutes = (organize.duration_seconds(os.path.join(base, rel)) or 0) / 60
+        episode = known.get(number)
+        if episode is None:
+            specials = organize.season_specials(found[1], list(known.values())) if specials is None else specials
+            typical = organize.typical_runtime(known.values())
+            special = organize.match_special(minutes, specials, taken, typical) if minutes else None
+            if special is None:
+                notes.append(f"TMDb's season {values['season']} has {len(known)} episodes, so {name} can't be "
+                             f"episode {number}. Check the first episode, or mark extras as Extra.")
+                continue
+            taken.append(special["episode_number"])
+            names[rel] = (f"{naming.season_folder(0)}/{naming.episode_name(job, 0, special['episode_number'])}"
+                          f"{os.path.splitext(rel)[1]}")
+            notes.append(f"{name} ({minutes:.0f} min) looks like the special {special.get('name') or ''} "
+                         f"(S00E{special['episode_number']:02d}, {special['runtime']} min): it goes to Specials.")
+            continue
+        runtime = episode.get("runtime")
+        if minutes and runtime and abs(minutes - runtime) > max(5, 0.2 * runtime):
+            notes.append(f"{name} is {minutes:.0f} min, but TMDb's episode {number} "
+                         f"({episode.get('name') or ''}) is {runtime} min: the order or the first episode may be off.")
+    return notes
+
+
+def _tv_names(videos, roles, job, values, naming, sort_key=None):
     names = {}
     extras = str(cfg.arm_config.get("EXTRAS_SUB") or "extras")
-    episodes = sorted((rel for rel in videos if roles.get(rel) == "episode"), key=_episode_order)
+    episodes = sorted((rel for rel in videos if roles.get(rel) == "episode"), key=sort_key or _episode_order)
     if values["season"] is not None:
         for offset, rel in enumerate(episodes):
             number = values["first_episode"] + offset

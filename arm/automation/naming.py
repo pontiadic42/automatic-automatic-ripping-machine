@@ -85,6 +85,8 @@ def episode_name(job, season, number):
 
 
 def season_folder(season):
+    if str(season) in ("0", "00"):
+        return "Specials"  # season 0 = specials; Jellyfin and others look for this folder name
     values = {"Season": season}
     return _safe(render(settings.get("SEASON_FOLDER_PATTERN"), values),
                  render(settings.BY_KEY["SEASON_FOLDER_PATTERN"].default, values))

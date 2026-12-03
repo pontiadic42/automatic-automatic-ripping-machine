@@ -96,12 +96,13 @@ def editor_context(item_id, found=None, values=None, roles=None, preview=None, e
     base = library.absolute(found["id"])
     base = base if os.path.isdir(base) else os.path.dirname(base)
     editions = library.current_editions(found["id"], roles) if editions is None else editions
+    order = library.episode_sort_key(library._disc_keys(base))  # the order episodes are numbered in (C57)
     file_list = [{"rel": rel, "role": role, "size": size_text(max(0, library._size(os.path.join(base, rel)))),
                   "edition": editions.get(rel, ""),
                   # lengths tell the cuts apart; ffprobe only for the main movie and its versions
                   "length": length_text(organize.duration_seconds(os.path.join(base, rel)))
                   if role in ("main", "version") else ""}
-                 for rel, role in sorted(roles.items(), key=lambda pair: library._episode_order(pair[0]))]
+                 for rel, role in sorted(roles.items(), key=lambda pair: order(pair[0]))]
     others = library.same_title(found, (library.store.load_state().get("library") or {}).get("items", []))
     return {"item": found, "v": values, "files": file_list, "preview": preview, "others": others,
             "size_text": size_text, "roles": library.ROLES, "error": error, "editions": library.EDITIONS}
