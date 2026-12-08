@@ -401,3 +401,8 @@ html[data-theme="dark"] { --arm-hero-shade: rgba(20, 22, 26, .86); }
 .arm-scan-others { display: flex; flex-wrap: wrap; gap: 6px; }
 .arm-scan-others .arm-btn-small { margin-left: 0; }
 .arm-scan-chip { background: var(--arm-accent-bg); color: var(--arm-accent-text); margin-bottom: 10px; }
+
+/* C52: transcode queue on Home */
+.arm-queue-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; font-size: 13px; padding: 4px 2px 10px; border-bottom: 1px solid var(--arm-border); margin-bottom: 6px; }
+.arm-row-actions { display: inline-flex; gap: 4px; margin-left: 8px; }
+.arm-row-actions .arm-btn-small { margin-left: 0; }

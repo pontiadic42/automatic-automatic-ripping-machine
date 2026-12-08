@@ -75,7 +75,7 @@ class TestDatabaseUpdater(unittest.TestCase):
 class TestRecordJobEnd(unittest.TestCase):
 
     def make_job(self, status, eject_error=None):
-        job = SimpleNamespace(job_id=29, status=status, start_time=None, drive=MagicMock())
+        job = SimpleNamespace(job_id=29, status=status, start_time=None, drive=MagicMock(job_id_current=29))
         job.eject = MagicMock(side_effect=eject_error)
         return job
 
@@ -100,6 +100,15 @@ class TestRecordJobEnd(unittest.TestCase):
         self.assertEqual(values["status"], JobState.FAILURE.value)
         self.assertEqual(values["errors"], "database is locked")
         self.assertIsNone(job.drive.job_id_current)
+
+    def test_eject_failure_leaves_a_drive_that_runs_the_next_disc(self):
+        """CHECK a queued job (C52) freed its drive; at its end it must not free the next disc's job"""
+        job = self.make_job(JobState.SUCCESS.value, eject_error=PendingRollbackError("rolled back"))
+        job.drive.job_id_current = 30
+        with patch.object(ripper_main.utils, "database_updater", return_value=True), \
+                patch.object(ripper_main.utils, "_safe_rollback"):
+            ripper_main.record_job_end(job)
+        self.assertEqual(job.drive.job_id_current, 30)
 
     def test_success_kept(self):
         """CHECK a successful job stays successful"""

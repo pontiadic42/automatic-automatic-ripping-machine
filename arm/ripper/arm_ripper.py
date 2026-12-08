@@ -67,6 +67,8 @@ def rip_visual_media(have_dupes, job, logfile, protection):
         # point HB/FFMPEG to the path MakeMKV ripped to
         transcode_in_path = makemkv_out_path
     # Begin transcoding section - only transcode if skip_transcode is false
+    if use_make_mkv and not job.config.SKIP_TRANSCODE:
+        automation_hooks.transcode_turn(job)  # C52: wait for the transcode hours (when turned on)
     start_transcode(job, logfile, transcode_in_path, transcode_out_path, protection)
 
     # --------------- POST PROCESSING ---------------

@@ -153,6 +153,8 @@ def job_action():
         return _version_action(job, action)
     if action in ("set_type", "use_suggestion"):
         return _title_action(job, action)
+    if action in ("queue_now", "queue_up", "queue_down"):
+        return _queue_action(job, action)
     handler = {"accept": _accept, "start_now": _start_now, "dismiss": _dismiss, "cancel": _cancel,
                "delete_files": _delete_files, "set_season": _set_season}.get(action)
     if handler is None:
@@ -162,6 +164,31 @@ def job_action():
     if isinstance(result, tuple):
         return {"success": False, "message": result[0]}, result[1]
     return {"success": True, "message": result}
+
+
+def _queue_action(job, action):
+    """Home > transcode queue (C52): start this job's transcode now, or move it up or down"""
+    from arm.automation import transcode_queue
+    name = job.title_manual or job.title or job.label or f"job {job.job_id}"
+    if job.status != transcode_queue.WAITING:
+        return {"success": False, "message": f"{name} isn't waiting to transcode."}
+    if action == "queue_now":
+        transcode_queue.start_now(job.job_id)
+        return {"success": True, "message": f"{name} starts transcoding within a minute."}
+    moved = transcode_queue.move(job.job_id, -1 if action == "queue_up" else 1)
+    return {"success": True, "message": f"Moved {name} {'up' if action == 'queue_up' else 'down'}." if moved
+            else f"{name} is already {'first' if action == 'queue_up' else 'last'}."}
+
+
+@route_automation.route('/automation/transcode_queue', methods=['POST'])
+@login_required
+def transcode_queue_action():
+    """Home > transcode queue: pause or resume (C52)"""
+    from arm.automation import transcode_queue
+    paused = request.form.get("action") == "pause"
+    transcode_queue.set_paused(paused)
+    return {"success": True, "message": "Queue paused: nothing new starts until you resume it." if paused
+            else "Queue resumed."}
 
 
 def _accept(job, name):

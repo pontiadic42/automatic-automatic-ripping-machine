@@ -728,7 +728,17 @@ def get_dashboard():
     }
     return {'success': True, 'mode': 'dashboard', 'drives': drives,
             'recent': [_job_summary(job) for job in recent], 'stats': stats,
-            'automation': _automation_summary(), 'scans': _waiting_scans()}
+            'automation': _automation_summary(), 'scans': _waiting_scans(), 'queue': _transcode_queue()}
+
+
+def _transcode_queue():
+    """The transcode queue for Home (C52); None when the option is off"""
+    from arm.automation import transcode_queue
+    try:
+        return transcode_queue.summary()
+    except Exception as error:  # noqa: BLE001 - Home works without it
+        app.logger.info(f"Transcode queue summary failed: {error}")
+        return None
 
 
 def _waiting_scans():

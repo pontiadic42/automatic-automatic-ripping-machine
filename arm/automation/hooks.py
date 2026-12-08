@@ -6,7 +6,7 @@ than failing the rip (except where stopping is the point: skip, no disk space).
 import logging
 
 from arm.automation import (barcode, confidence, discdb, hwcheck, jellyfin, mkvcheck, nfo, notify, ocr, organize,
-                            prechecks, settings, store, titles, unidentified)
+                            prechecks, settings, store, titles, transcode_queue, unidentified)
 
 JobSkipped = prechecks.JobSkipped
 
@@ -121,6 +121,11 @@ def apply_plan(job, decisions):
 def main_track_number(job, decisions):
     main = next((d for d in (decisions or {}).values() if d["role"] == "main"), None)
     return str(main["tid"]) if main else None
+
+
+def transcode_turn(job):
+    """Before the transcode: with TRANSCODE_QUEUE on, wait for the transcode hours and this job's turn (C52)"""
+    return _safely("transcode queue", transcode_queue.wait_turn, job)
 
 
 def handbrake_args(job):

@@ -653,6 +653,34 @@ HW_DECODE_BLURAY: false
 # with x264/x265 instead of failing the job after the rip. Slower, and you're told.
 HW_ENCODER_FALLBACK: true
 
+# TRANSCODE_QUEUE
+# Transcode at set hours.
+# Rip each disc right away, but wait to transcode until the hours below (and one at a time). The drive
+# is freed after the rip, so the next disc can go in; Home lists the queue with Start now, Move up/down
+# and Pause. Raw rips stay on disk until their transcode is done, so leave room for them.
+TRANSCODE_QUEUE: false
+
+# TRANSCODE_START
+# Transcodes start at.
+# 24-hour time, HH:MM.
+TRANSCODE_START: "23:00"
+
+# TRANSCODE_END
+# Transcodes stop starting at.
+# 24-hour time, HH:MM. A transcode that is running at this time finishes; the next waits for tomorrow.
+# Same as the start time = any time.
+TRANSCODE_END: "07:00"
+
+# TRANSCODE_AT_ONCE
+# Transcodes at once.
+# How many queued transcodes run together.
+TRANSCODE_AT_ONCE: 1
+
+# TRANSCODE_NOT_WHILE_RIPPING
+# Not while a disc rips.
+# Queued transcodes wait while a disc is ripping, so the rip gets the whole machine.
+TRANSCODE_NOT_WHILE_RIPPING: true
+
 # JELLYFIN_URL
 # Jellyfin address.
 # e.g. http://192.168.1.50:8096. Leave empty to turn this off.

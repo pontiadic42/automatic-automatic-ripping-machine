@@ -20,7 +20,7 @@ import time
 import psutil
 
 import arm.config.config as cfg
-from arm.automation import confidence, health, jellyfin, notify, settings, store
+from arm.automation import confidence, health, jellyfin, notify, settings, store, transcode_queue
 
 ACTIVE = ("ripping", "transcoding")
 
@@ -294,6 +294,10 @@ def tick(now=None, local=None):
     now = now or _now()
     local = local or _local_now()
     watchdog(now)
+    try:
+        transcode_queue.orphans()  # C52: jobs left waiting by a restart
+    except Exception as error:  # noqa: BLE001 - must not stop the other housekeeping
+        logging.exception(f"Transcode queue check failed: {error}")
     if settings.jellyfin_enabled() and settings.get("JELLYFIN_VERIFY_MATCH"):
         for job in Job.query.filter(Job.stop_time >= now - datetime.timedelta(days=1)).all():
             jellyfin.verify(job.job_id, job)

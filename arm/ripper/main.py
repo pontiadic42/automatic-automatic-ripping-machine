@@ -324,7 +324,8 @@ def record_job_end(current_job):
         logging.error(f"Could not eject or release the drive: {error}")
         utils._safe_rollback()
         try:
-            if current_job.drive is not None:
+            # Only this job's own hold: a queued job (C52) freed the drive, which may run the next disc now
+            if current_job.drive is not None and current_job.drive.job_id_current == current_job.job_id:
                 current_job.drive.job_id_current = None
         except Exception as release_error:  # noqa: BLE001
             logging.error(f"Could not release the drive: {release_error}")

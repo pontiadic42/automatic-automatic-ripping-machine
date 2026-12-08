@@ -176,6 +176,18 @@ SCHEMA = (
     Setting("HW_ENCODER_FALLBACK", True, "bool", "hardware", "Fall back to the CPU",
             "If the hardware encoder fails (the test before ripping, or HandBrake itself), transcode on the CPU "
             "with x264/x265 instead of failing the job after the rip. Slower, and you're told."),
+    Setting("TRANSCODE_QUEUE", False, "bool", "hardware", "Transcode at set hours",
+            "Rip each disc right away, but wait to transcode until the hours below (and one at a time). The drive "
+            "is freed after the rip, so the next disc can go in; Home lists the queue with Start now, Move up/down "
+            "and Pause. Raw rips stay on disk until their transcode is done, so leave room for them."),
+    Setting("TRANSCODE_START", "23:00", "time", "hardware", "Transcodes start at", "24-hour time, HH:MM."),
+    Setting("TRANSCODE_END", "07:00", "time", "hardware", "Transcodes stop starting at",
+            "24-hour time, HH:MM. A transcode that is running at this time finishes; the next waits for tomorrow. "
+            "Same as the start time = any time."),
+    Setting("TRANSCODE_AT_ONCE", 1, "int", "hardware", "Transcodes at once",
+            "How many queued transcodes run together."),
+    Setting("TRANSCODE_NOT_WHILE_RIPPING", True, "bool", "hardware", "Not while a disc rips",
+            "Queued transcodes wait while a disc is ripping, so the rip gets the whole machine."),
 
     # Jellyfin
     Setting("JELLYFIN_URL", "", "str", "jellyfin", "Jellyfin address",

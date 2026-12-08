@@ -233,10 +233,37 @@
             </div></div>`;
     }
 
+    // C52: this job's place in the transcode queue (null when the queue option is off)
+    function queued(job) {
+        const q = dashboard && dashboard.queue;
+        return q ? (q.jobs || []).find(function (item) { return String(item.job_id) === String(job.job_id); }) : null;
+    }
+
+    function queueButtons(job) {
+        const id = esc(job.job_id);
+        return `<span class="arm-row-actions">
+            <button type="button" class="arm-btn arm-btn-small" data-job-action="queue_now" data-job="${id}">Start now</button>
+            <button type="button" class="arm-btn arm-btn-small" data-job-action="queue_up" data-job="${id}" aria-label="Move up">Up</button>
+            <button type="button" class="arm-btn arm-btn-small" data-job-action="queue_down" data-job="${id}" aria-label="Move down">Down</button></span>`;
+    }
+
+    function queueHtml() {
+        const q = dashboard && dashboard.queue;
+        if (!q) {
+            return "";
+        }
+        const state = q.paused ? "paused" : (q.in_hours ? "running now" : "waiting for the hours");
+        return `<div class="arm-queue-head"><span><b>Transcode queue</b> · runs ${esc(q.hours)} · ${state}
+            · ${(q.jobs || []).length} waiting</span>
+            <button type="button" class="arm-btn arm-btn-small" data-queue-action="${q.paused ? "resume" : "pause"}">${q.paused ? "Resume" : "Pause"}</button></div>`;
+    }
+
     function rowHtml(job) {
         const pct = progressOf(job);
         const meta = [etaText(job)].filter(Boolean).join("");
-        const label = job.status === "waiting_transcode" ? "Waiting to transcode" : "Transcoding";
+        const place = job.status === "waiting_transcode" ? queued(job) : null;
+        const label = job.status === "waiting_transcode"
+            ? (place ? `Waiting to transcode · #${place.place}, ${place.why}` : "Waiting to transcode") : "Transcoding";
         return `<div class="arm-row">
             <span class="arm-dot now"></span>
             <div class="arm-row-main">
@@ -244,6 +271,7 @@
                 ${pct !== null ? `<div class="arm-bar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ""}
             </div>
             <span class="arm-row-side">${esc(label)}${pct !== null ? " " + Math.round(pct) + "%" : ""}${meta ? " · " + esc(meta) : ""}</span>
+            ${place ? queueButtons(job) : ""}
         </div>`;
     }
 
@@ -327,6 +355,20 @@
             setTimeout(function () { $("#message1").addClass("d-none"); }, 6000);
             refreshDashboard();
             refreshJobs();
+        }).finally(function () { button.disabled = false; });
+    }
+
+    function queueAction(button) {
+        const token = document.querySelector('meta[name="csrf-token"]');
+        button.disabled = true;
+        fetch("/automation/transcode_queue", {
+            method: "POST", body: new URLSearchParams({action: button.dataset.queueAction}), credentials: "same-origin",
+            headers: token ? {"X-CSRFToken": token.content} : {}
+        }).then(function (response) { return response.json(); }).then(function (data) {
+            $("#message1 .alert-heading").text(data.message || "Done");
+            $("#message1").addClass("alert-success").removeClass("alert-danger d-none");
+            setTimeout(function () { $("#message1").addClass("d-none"); }, 6000);
+            refreshDashboard();
         }).finally(function () { button.disabled = false; });
     }
 
@@ -458,8 +500,10 @@
         setHtml("armBays", bays);
 
         const processing = jobs.filter(function (job) { return !used[job.job_id]; });
-        setHtml("armProcessing", processing.map(rowHtml).join(""));
-        $("#armProcessing").toggle(processing.length > 0);
+        const waitingJobs = processing.filter(function (job) { return job.status === "waiting_transcode"; });
+        setHtml("armProcessing", (waitingJobs.length || (dashboard && dashboard.queue && dashboard.queue.paused) ? queueHtml() : "")
+            + processing.map(rowHtml).join(""));
+        $("#armProcessing").toggle(processing.length > 0 || !!(dashboard && dashboard.queue && dashboard.queue.paused));
         setHtml("armAttention", attentionHtml(jobs, dashboard ? dashboard.recent : []));
         setHtml("armScans", scansHtml());
         $("#armScanCase").prop("hidden", scans() === null);
@@ -506,6 +550,7 @@
         }
         $(document).on("click", "[data-job-action]", function () { jobAction(this); });
         $(document).on("arm:refresh", function () { refreshDashboard(); refreshJobs(); });
+        $(document).on("click", "[data-queue-action]", function () { queueAction(this); });
         $("#exampleModal").on("show.bs.modal", function (event) {
             modalHref = $(event.relatedTarget).data("href") || "";
         });
