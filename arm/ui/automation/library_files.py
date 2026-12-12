@@ -59,7 +59,21 @@ def _form_values():
     form = request.form
     return {"kind": form.get("kind"), "title": form.get("title", ""), "year": form.get("year", ""),
             "imdb_id": form.get("imdb_id", ""), "season": form.get("season", ""),
-            "first_episode": form.get("first_episode", "")}
+            "first_episode": form.get("first_episode", ""), "folder": form.get("folder", "")}
+
+
+def _form_typed():
+    """{file: the name typed for it} (C43)"""
+    return {value: request.form.get("typed_" + key[5:], "") for key, value in request.form.items()
+            if key.startswith("file_")}
+
+
+def _form_selected():
+    """The ticked files (C64), or None when the form has no tick boxes (all files)"""
+    if request.form.get("picks") != "1":
+        return None
+    return [value for key, value in request.form.items()
+            if key.startswith("file_") and request.form.get("pick_" + key[5:])]
 
 
 def _form_editions():
@@ -88,8 +102,10 @@ def _form_roles():
     return roles
 
 
-def editor_context(item_id, found=None, values=None, roles=None, preview=None, error=None, editions=None):
+def editor_context(item_id, found=None, values=None, roles=None, preview=None, error=None, editions=None,
+                   typed=None, selected=None):
     """What library_editor.html needs for one item (used here and on the job page's Files section)"""
+    typed = typed or {}
     found = found or library.find(item_id)
     values = values or library.defaults(found)
     roles = roles or library.default_roles(found["id"], values.get("kind") or "movie")
@@ -99,6 +115,9 @@ def editor_context(item_id, found=None, values=None, roles=None, preview=None, e
     order = library.episode_sort_key(library._disc_keys(base))  # the order episodes are numbered in (C57)
     file_list = [{"rel": rel, "role": role, "size": size_text(max(0, library._size(os.path.join(base, rel)))),
                   "edition": editions.get(rel, ""),
+                  # C43: the box starts with the current name (no extension); C64: ticked unless you unticked it
+                  "typed": typed.get(rel) or os.path.splitext(rel)[0],
+                  "picked": selected is None or rel in selected,
                   # lengths tell the cuts apart; ffprobe only for the main movie and its versions
                   "length": length_text(organize.duration_seconds(os.path.join(base, rel)))
                   if role in ("main", "version") else ""}
@@ -131,29 +150,30 @@ def item():
         return redirect(_job_files(found["job_id"]))
     done = (_job_files(found["job_id"]) if request.values.get("back") and found.get("job_id")
             else url_for("route_library_files.files"))
-    values, roles, preview, error, editions = None, None, None, None, None
+    values, roles, preview, error, editions, typed, selected = None, None, None, None, None, None, None
     if request.method == "POST":
         action = request.form.get("action")
         values, roles, editions = _form_values(), _form_roles(), _form_editions()
+        typed, selected = _form_typed(), _form_selected()
         try:
             if action == "trash":
                 library.trash(found["id"])
                 flash(f"Moved {found['id']} to the trash. Undo it from the list of changes.", "success")
                 return redirect(url_for("route_library_files.files"))
             if action == "apply":
-                entry = library.apply(found["id"], values, roles, editions)
+                entry = library.apply(found["id"], values, roles, editions, typed, selected)
                 flash(f"Done: {entry['summary']} ({len(entry['moves'])} file(s) moved"
                       + (f", {len(entry['left'])} already there left in place" if entry["left"] else "")
                       + "). Undo it from Library > Files.", "success")
                 return redirect(done)
-            preview = library.plan(found["id"], values, roles, editions)
+            preview = library.plan(found["id"], values, roles, editions, typed, selected)
             roles, editions = preview["roles"], preview["editions"]
         except library.LibraryError as err:
             error = str(err)
             if not partial:
                 flash(error, "danger")
     context = editor_context(found["id"], found, values, roles, preview, error,
-                             None if editions is None else library.clean_editions(editions))
+                             None if editions is None else library.clean_editions(editions), typed, selected)
     if partial:
         return render_template("library_editor.html", back=request.values.get("back", ""), **context)
     return render_template("library_item.html", back="", **context)

@@ -379,6 +379,11 @@ html[data-theme="dark"] { --arm-hero-shade: rgba(20, 22, 26, .86); }
 .arm-id-pick-poster { width: 260px; max-width: 70vw; border-radius: 8px; }
 .arm-id-pick h3 { font-size: 18px; margin: 0 0 4px; }
 .arm-lib-block { margin-bottom: 14px; }
+/* C43/C64: tick boxes and typed names in the file editor */
+.arm-lib-table .lib-pick { display: inline-flex; gap: 6px; align-items: flex-start; font-weight: inherit; margin: 0; cursor: pointer; }
+.arm-lib-table .lib-pick input { margin-top: 2px; flex: none; }
+.arm-lib-table tr.lib-unpicked td { opacity: .55; }
+.arm-lib-table .lib-typed { display: block; width: 100%; min-width: 220px; margin-top: 4px; }
 
 /* C47: Scan a case */
 .arm-link { background: none; border: 0; padding: 0; color: var(--arm-accent); font: inherit; cursor: pointer; text-decoration: underline; }

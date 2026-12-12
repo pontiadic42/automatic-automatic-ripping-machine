@@ -37,7 +37,9 @@ SEASON_HINT = re.compile(r"\s+(?:-\s+)?Season\s*(\d{1,2})(?:\s*Ep(?:isodes?)?\.?
 RAW_NAME = re.compile(r"(?:^|_)t\d{2,3}\.[A-Za-z0-9]+$")
 TID = re.compile(r"_t(\d{2,3})\.[A-Za-z0-9]+$")
 EPISODE_NAME = re.compile(r"S(\d{1,2})E(\d{1,3})", re.IGNORECASE)
-ROLES = ("main", "version", "episode", "extra", "keep")
+ROLES = ("main", "version", "episode", "extra", "keep", "typed")  # typed: a name you type (C43)
+TYPED_MAX = 200
+FOLDER_MAX = 120
 # Labels offered for a movie file (C40). A label fills {Edition}: "Fast Five (2011) - Extended cut.mkv", the form
 # Jellyfin shows as versions of one movie.
 EDITIONS = ("Theatrical", "Extended cut", "Director's cut", "Unrated", "Special edition", "Remastered", "IMAX")
@@ -402,16 +404,67 @@ def _clean_values(values):
             raise LibraryError("Season and first episode are numbers.") from error
         if season < 0 or first < 1:
             raise LibraryError("Season is 0 or more, the first episode 1 or more.")
-    return {"kind": kind, "title": title, "year": year, "imdb_id": imdb_id, "season": season, "first_episode": first}
+    return {"kind": kind, "title": title, "year": year, "imdb_id": imdb_id, "season": season, "first_episode": first,
+            "folder": clean_folder(values.get("folder"))}
 
 
-def plan(item_id, values, roles=None, editions=None):
+def _name_part(text):
+    """One folder or file name typed on the page: characters a name can't hold removed; '.'/'..' refused"""
+    part = re.sub(r"\s+", " ", re.sub(r'[\\:*?"<>|]+', " ", str(text or ""))).strip(" ")
+    if part in (".", ".."):
+        raise LibraryError("A name can't be \".\" or \"..\".")
+    return part.rstrip(" .")
+
+
+def clean_folder(text):
+    """The typed folder name (C43) that replaces "Title (Year)", or None for the usual name"""
+    text = str(text or "").strip()
+    if not text:
+        return None
+    if "/" in text or "\\" in text:
+        raise LibraryError("The folder name is one folder: no / in it.")
+    folder = _name_part(text)[:FOLDER_MAX].strip()
+    if not folder:
+        raise LibraryError("That folder name has nothing left once / : * ? \" < > | are taken out.")
+    return folder
+
+
+def clean_typed(typed, roles):
+    """
+    {file: name you typed} for files whose role is "typed" (C43), made safe: relative to the item's folder,
+    may hold sub-folders ("extras/Behind the scenes"), never "..". The file's extension is kept (typing it
+    again is fine). A typed file with no name is an error.
+    """
+    clean = {}
+    for rel, role in roles.items():
+        if role != "typed":
+            continue
+        text = str((typed or {}).get(rel) or "").replace("\\", "/").strip().strip("/")
+        ext = os.path.splitext(rel)[1]
+        if ext and text.lower().endswith(ext.lower()):
+            text = text[:-len(ext)]
+        parts = [_name_part(part) for part in text.split("/")]
+        parts = [part for part in parts if part]
+        if not parts:
+            raise LibraryError(f"Type a name for {rel} (or pick another choice under \"Is\").")
+        name = "/".join(parts)
+        if len(name) > TYPED_MAX:
+            raise LibraryError(f"The name typed for {rel} is longer than {TYPED_MAX} characters.")
+        clean[rel] = name + ext
+    return clean
+
+
+def plan(item_id, values, roles=None, editions=None, typed=None, selected=None):
     """
     What renaming/moving this item would do.
-    :param values: kind (movie|series), title, year, imdb_id, season, first_episode (TV)
-    :param roles: {file relative to the item: main|version|episode|extra|keep}
+    :param values: kind (movie|series), title, year, imdb_id, season, first_episode (TV), folder (a typed
+        folder name instead of "Title (Year)", C43)
+    :param roles: {file relative to the item: main|version|episode|extra|keep|typed}
     :param editions: {file relative to the item: label} for movie files (C40); no label = main gets none,
         another version keeps the one in its name (or "Version N")
+    :param typed: {file relative to the item: the name typed for it} for files whose role is "typed" (C43)
+    :param selected: the video files to change (C64); None = all. The others stay exactly where they are;
+        episode numbers still count them, so a ticked file gets the number it would get with all ticked.
     :return: {"item", "target", "moves": [{"from", "to", "role"}], "same": [...], "notes": [...]}
     """
     from arm.automation import naming
@@ -420,7 +473,8 @@ def plan(item_id, values, roles=None, editions=None):
     if item_of(source) != item_id.strip("/") or not os.path.exists(source):
         raise LibraryError(f"{item_id} isn't in the library any more. Rescan.")
     base = source if os.path.isdir(source) else os.path.dirname(source)
-    target_dir = os.path.join(completed(), KIND_ROOT[values["kind"]], folder_name(values["title"], values["year"]))
+    target_dir = os.path.join(completed(), KIND_ROOT[values["kind"]],
+                              values["folder"] or folder_name(values["title"], values["year"]))
     job = _fake_job(values["title"], values["year"], values["kind"], values["imdb_id"])
     videos = _contents(source)[0]
     chosen = roles or {}
@@ -441,18 +495,33 @@ def plan(item_id, values, roles=None, editions=None):
         notes += _check_episodes(values, job, names, episodes, base, naming)
     if values["kind"] == "series" and values["season"] is None and any(r == "episode" for r in roles.values()):
         notes.append("No season given: episode files keep their names.")
+    typed = clean_typed(typed, roles)
+    names.update(typed)  # used as typed: labels and naming patterns don't change it
+    picked = [rel for rel in videos if selected is None or rel in set(selected)]
+    if not picked:
+        raise LibraryError("Tick at least one file to change.")
+    whole = len(picked) == len(videos)
+    if not whole:
+        left = len(videos) - len(picked)
+        notes.append(f"Only the ticked files change: {left} unticked file{'s' if left != 1 else ''} "
+                     f"{'stay' if left != 1 else 'stays'} where {'they are' if left != 1 else 'it is'}, "
+                     "under the same name.")
     if os.path.isdir(target_dir) and os.path.normpath(target_dir) != os.path.normpath(base):
         notes.append(f"{relative(target_dir)} is already there: the files go into it.")
     moves, same, drop = [], [], []
     taken = set()
-    for rel in videos:
+    # typed names last: a built name keeps its place, a typed one that clashes gets " (2)" (shown in the preview)
+    for rel in sorted(picked, key=lambda rel: rel in typed):
         target = os.path.normpath(os.path.join(target_dir, names.get(rel, rel)))
+        if not target.startswith(os.path.normpath(target_dir) + os.sep):
+            raise LibraryError(f"The new name for {rel} would leave the folder.")
         _add_move(os.path.join(base, rel), target, roles.get(rel, "keep"), moves, same, taken)
         for side, side_target in _side_files(os.path.join(base, rel), target):
             _add_move(side, side_target, "with " + os.path.basename(rel), moves, same, taken)
-    if os.path.isdir(source):
+    if os.path.isdir(source) and whole:
         _other_files(source, target_dir, (moves, same, drop, notes, taken))
     return {"item": item_id.strip("/"), "values": values, "roles": roles, "editions": editions,
+            "typed": typed, "selected": None if whole else picked, "whole": whole,
             "target": relative(target_dir),
             "moves": moves, "same": same, "drop": drop, "notes": notes}
 
@@ -660,9 +729,9 @@ def _add_move(source, target, role, moves, same, taken):
 
 # ---------------------------------------------------------------- apply / trash / undo
 
-def apply(item_id, values, roles=None, editions=None):
+def apply(item_id, values, roles=None, editions=None, typed=None, selected=None):
     """Do the plan (worked out again here, not trusted from the page). Returns the log entry."""
-    result = plan(item_id, values, roles, editions)
+    result = plan(item_id, values, roles, editions, typed, selected)
     check_not_in_use([item_id, result["target"]], [title_key(result["values"]["title"], result["values"]["year"])])
     if not result["moves"]:
         raise LibraryError("Nothing to change: the names are already right.")
@@ -736,7 +805,19 @@ def _update_jobs(item_id, result, done):
     from arm.models.job import Job
     from arm.ui import db
     values, target_dir = result["values"], absolute(result["target"])
+    source = absolute(item_id)
+    stays = not result.get("whole", True) and os.path.normpath(target_dir) != os.path.normpath(
+        source if os.path.isdir(source) else os.path.dirname(source))
     for job_id in owners:
+        if stays:
+            # C64: some files moved to another folder, the rest stayed: the job keeps its folder and title,
+            # only the moved files' paths change
+            before.append({"job_id": job_id})  # so undo puts the file paths back too
+            data = store.load_job(job_id)
+            if data.get("files"):
+                store.update_job(job_id, files=[dict(e, file=moved.get(os.path.normpath(e.get("file") or ""),
+                                                                       e.get("file"))) for e in data["files"]])
+            continue
         job = Job.query.get(job_id)
         if job is None:
             continue

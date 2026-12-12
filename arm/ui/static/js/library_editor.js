@@ -24,11 +24,56 @@
         if (choice.value === "other") { text.focus(); }
     }
 
-    function initAll() { document.querySelectorAll(".arm-lib-editor").forEach(showTv); }
+    // C43: "Type a name" shows the name box in that row
+    function showTyped(role) {
+        const row = role.closest("tr");
+        const text = row && row.querySelector(".lib-typed");
+        if (!text) { return; }
+        text.style.display = role.value === "typed" ? "" : "none";
+        if (role.value === "typed") { text.focus(); text.select(); }
+    }
+
+    // C64: tick boxes. The header box ticks all / none and shows whether every row is ticked.
+    function syncPicks(editor) {
+        const all = editor.querySelector(".lib-pick-all");
+        const boxes = Array.from(editor.querySelectorAll(".lib-pick-one"));
+        boxes.forEach(function (box) { box.closest("tr").classList.toggle("lib-unpicked", !box.checked); });
+        if (!all) { return; }
+        const ticked = boxes.filter(function (box) { return box.checked; }).length;
+        all.checked = ticked === boxes.length;
+        all.indeterminate = ticked > 0 && ticked < boxes.length;
+    }
+
+    function tickRow(target) {
+        const row = target.closest("tr.lib-row");
+        const box = row && row.querySelector(".lib-pick-one");
+        if (box && !box.checked) {
+            box.checked = true;
+            syncPicks(row.closest(".arm-lib-editor"));
+        }
+    }
+
+    function initAll() {
+        document.querySelectorAll(".arm-lib-editor").forEach(function (editor) { showTv(editor); syncPicks(editor); });
+    }
 
     document.addEventListener("change", function (event) {
-        if (event.target.classList.contains("lib-kind")) { showTv(event.target.closest(".arm-lib-editor")); }
-        if (event.target.classList.contains("lib-edition-choice")) { showEditionText(event.target); }
+        const target = event.target;
+        if (target.classList.contains("lib-kind")) { showTv(target.closest(".arm-lib-editor")); }
+        if (target.classList.contains("lib-edition-choice")) { showEditionText(target); }
+        if (target.classList.contains("lib-role")) { showTyped(target); }
+        if (target.classList.contains("lib-pick-all")) {
+            const editor = target.closest(".arm-lib-editor");
+            editor.querySelectorAll(".lib-pick-one").forEach(function (box) { box.checked = target.checked; });
+            syncPicks(editor);
+            return;
+        }
+        if (target.classList.contains("lib-pick-one")) { syncPicks(target.closest(".arm-lib-editor")); return; }
+        if (target.matches(".lib-role, .lib-edition-choice, .lib-edition-text, .lib-typed")) { tickRow(target); }
+    });
+
+    document.addEventListener("input", function (event) {
+        if (event.target.matches(".lib-typed, .lib-edition-text")) { tickRow(event.target); }
     });
 
     document.addEventListener("click", function (event) {
@@ -98,6 +143,7 @@
                 const fresh = holder.firstElementChild;
                 editor.replaceWith(fresh);
                 showTv(fresh);
+                syncPicks(fresh);
                 const preview = fresh.querySelector(".arm-lib-actions");
                 if (preview) { preview.scrollIntoView({block: "nearest"}); }
             })

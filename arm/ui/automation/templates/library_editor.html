@@ -24,7 +24,10 @@
                 <label>IMDb id <input name="imdb_id" class="lib-imdb" value="{{ v.imdb_id or '' }}" size="11" placeholder="tt1234567"></label>
                 <label class="lib-tv">Season <input name="season" value="{{ v.season if v.season is not none else '' }}" size="3"></label>
                 <label class="lib-tv">First episode <input name="first_episode" value="{{ v.first_episode or '' }}" size="3" placeholder="1"></label>
+                <label>Folder name (optional) <input name="folder" class="lib-folder" value="{{ v.folder or '' }}" maxlength="120"
+                    placeholder="Title (Year)" style="min-width:200px"></label>
             </div>
+            <p class="arm-muted" style="font-size:13px">Leave the folder name empty for "Title (Year)". A name typed here is used as it is.</p>
             <p class="arm-muted lib-tv" style="font-size:13px">With a season, the episode files are numbered in order from the first episode
                 (by their current SxxEyy, else MakeMKV's title number). Leave the season empty to keep their names.</p>
             {% if back %}
@@ -39,16 +42,24 @@
 
         <div class="arm-lib-block">
             <h3 class="arm-auto-h">Files</h3>
+            <input type="hidden" name="picks" value="1">
             <table class="arm-lib-table">
-                <thead><tr><th>File</th><th>Size</th><th>Length</th><th>Is</th><th class="lib-movie">Label</th></tr></thead>
+                <thead><tr><th><label class="lib-pick"><input type="checkbox" class="lib-pick-all" aria-label="Tick all files"
+                    {{ "checked" if files|selectattr("picked")|list|length == files|length }}> File</label></th><th>Size</th><th>Length</th><th>Is</th><th class="lib-movie">Label</th></tr></thead>
                 <tbody>
                 {% for f in files %}
                     {% set preset = f.edition if f.edition in editions else ("other" if f.edition else "") %}
-                    <tr><td style="word-break:break-all">{{ f.rel }}<input type="hidden" name="file_{{ loop.index0 }}" value="{{ f.rel }}"></td>
+                    <tr class="lib-row{{ '' if f.picked else ' lib-unpicked' }}"><td style="word-break:break-all"><label class="lib-pick">
+                        <input type="checkbox" name="pick_{{ loop.index0 }}" value="1" class="lib-pick-one" {{ "checked" if f.picked }}
+                               aria-label="Change {{ f.rel }}"> {{ f.rel }}</label>
+                        <input type="hidden" name="file_{{ loop.index0 }}" value="{{ f.rel }}">
+                        <input type="text" name="typed_{{ loop.index0 }}" class="lib-typed" value="{{ f.typed }}" maxlength="200"
+                               aria-label="New name for {{ f.rel }}" placeholder="New name (folder/name allowed)"
+                               style="{{ '' if f.role == 'typed' else 'display:none' }}"></td>
                         <td style="white-space:nowrap">{{ f.size }}</td>
                         <td style="white-space:nowrap">{{ f.length }}</td>
                         <td><select name="role_{{ loop.index0 }}" class="lib-role">
-                            {% for role, label in [("main", "Main movie"), ("version", "Other version"), ("episode", "Episode"), ("extra", "Extra (to extras/)"), ("keep", "Keep its name")] %}
+                            {% for role, label in [("main", "Main movie"), ("version", "Other version"), ("episode", "Episode"), ("extra", "Extra (to extras/)"), ("keep", "Keep its name"), ("typed", "Type a name")] %}
                                 <option value="{{ role }}" {{ "selected" if f.role == role }}>{{ label }}</option>{% endfor %}</select></td>
                         <td class="lib-movie"><span class="lib-edition">
                             <select name="edition_{{ loop.index0 }}" class="lib-edition-choice" aria-label="Label for {{ f.rel }}">
@@ -63,7 +74,9 @@
                 {% endfor %}
                 </tbody>
             </table>
-            <p class="arm-muted" style="font-size:13px">Subtitles and pictures named after a video move with it. Other files keep their place in the folder.</p>
+            <p class="arm-muted" style="font-size:13px">Only ticked files change; unticked ones stay exactly as they are. Changing a row ticks it.
+                "Type a name" uses your name as it is (the extension is kept; "extras/Behind the scenes" puts it in a sub-folder).
+                Subtitles and pictures named after a video move with it. Other files keep their place in the folder (when every file is ticked).</p>
             <p class="arm-muted lib-movie" style="font-size:13px">A label goes at the end of the movie's file name, e.g. "Title (Year) - Extended cut", so Jellyfin shows the files as versions of one movie. It's used for the main movie and other versions. An other version with no label keeps the label in its name (or "Version 2").</p>
         </div>
 
