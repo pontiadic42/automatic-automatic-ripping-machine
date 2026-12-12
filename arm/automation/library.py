@@ -489,17 +489,17 @@ def plan(item_id, values, roles=None, editions=None, typed=None, selected=None):
         editions = {}
         sort_key = episode_sort_key(_disc_keys(base))
         names = _tv_names(videos, roles, job, values, naming, sort_key)
+    picked = [rel for rel in videos if selected is None or rel in set(selected)]
+    if not picked:
+        raise LibraryError("Tick at least one file to change.")
     notes = []
     if values["kind"] == "series" and values["season"] is not None:
         episodes = sorted((rel for rel in videos if roles.get(rel) == "episode"), key=sort_key)
-        notes += _check_episodes(values, job, names, episodes, base, naming)
+        notes += _check_episodes(values, job, names, episodes, base, naming, set(picked))
     if values["kind"] == "series" and values["season"] is None and any(r == "episode" for r in roles.values()):
         notes.append("No season given: episode files keep their names.")
     typed = clean_typed(typed, roles)
     names.update(typed)  # used as typed: labels and naming patterns don't change it
-    picked = [rel for rel in videos if selected is None or rel in set(selected)]
-    if not picked:
-        raise LibraryError("Tick at least one file to change.")
     whole = len(picked) == len(videos)
     if not whole:
         left = len(videos) - len(picked)
@@ -633,10 +633,11 @@ def episode_sort_key(keys):
     return key
 
 
-def _check_episodes(values, job, names, episodes, base, naming):
+def _check_episodes(values, job, names, episodes, base, naming, only=None):
     """
     Compare the planned episode numbers with TMDb's season (C57): numbers past the season's last episode
     (a matching special goes to Specials instead) and lengths far from TMDb's runtime. Returns notes.
+    :param only: the ticked files (C64); the others aren't changed, so they aren't checked
     """
     from arm.automation import organize, tmdb
     try:
@@ -650,6 +651,8 @@ def _check_episodes(values, job, names, episodes, base, naming):
     known = {e["episode_number"]: e for e in season_data.get("episodes") or []}
     notes, specials, taken = [], None, []
     for offset, rel in enumerate(episodes):
+        if only is not None and rel not in only:
+            continue
         number, name = values["first_episode"] + offset, os.path.basename(rel)
         minutes = (organize.duration_seconds(os.path.join(base, rel)) or 0) / 60
         episode = known.get(number)

@@ -100,6 +100,18 @@ class TestPicks(LibraryCase):
         self.assertTrue(ticked["whole"])
         self.assertIsNone(ticked["selected"])
 
+    def test_tmdb_notes_only_for_ticked_files(self):
+        season = {"episodes": [{"episode_number": n, "name": f"E{n}", "runtime": 45} for n in range(1, 13)]}
+        with patch("arm.automation.tmdb.find_by_imdb", return_value=("tv", 57243)), \
+                patch("arm.automation.tmdb.season", return_value=season), \
+                patch("arm.automation.organize.season_specials", return_value=[]), \
+                patch("arm.automation.organize.duration_seconds", return_value=2700):
+            values = dict(SHOW, imdb_id="tt0436992")
+            everything = library.plan(SHOW_DIR, values)["notes"]
+            ticked = library.plan(SHOW_DIR, values, selected=["Doctor Who - title 0.mkv"])["notes"]
+        self.assertEqual(sum("can't be episode" in note for note in everything), 2)  # E13, E14
+        self.assertFalse(any("can't be episode" in note for note in ticked))
+
     def test_nothing_ticked_is_refused(self):
         with self.assertRaises(library.LibraryError):
             library.plan(SHOW_DIR, SHOW, selected=[])
