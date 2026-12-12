@@ -108,7 +108,7 @@ def editor_context(item_id, found=None, values=None, roles=None, preview=None, e
     typed = typed or {}
     found = found or library.find(item_id)
     values = values or library.defaults(found)
-    roles = roles or library.default_roles(found["id"], values.get("kind") or "movie")
+    roles = roles or library.default_roles(found["id"], values.get("kind") or "movie", values.get("season"))
     base = library.absolute(found["id"])
     base = base if os.path.isdir(base) else os.path.dirname(base)
     editions = library.current_editions(found["id"], roles) if editions is None else editions

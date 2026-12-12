@@ -311,12 +311,41 @@ def defaults(item):
 
 # ---------------------------------------------------------------- plan
 
-def default_roles(item_id, kind):
+def default_roles(item_id, kind, season=None):
     """
     {file: role} for the edit form. Movies: the biggest top-level file is "main", other top-level
     files "version", files in sub-folders "keep". TV: top-level and season-folder files are
     "episode" except one that's much bigger than the others (a play-all), which is "extra".
+    Files in Specials/, and with a season picked files in another season's folder, are "keep" (C57).
     """
+    roles = _default_roles(item_id, kind)
+    if kind != "movie":
+        try:
+            season = int(season) if str(season if season is not None else "").strip() else None
+        except (TypeError, ValueError):
+            season = None
+        for rel in roles:
+            folder = folder_season(rel)
+            if folder == 0 or (folder is not None and season is not None and folder != season):
+                roles[rel] = "keep"
+    return roles
+
+
+SEASON_DIR = re.compile(r"^(?:season|series)[ _.-]*(\d{1,3})$", re.IGNORECASE)
+
+
+def folder_season(rel):
+    """The season of the folder a file is in: 'Season 08/x.mkv' -> 8, 'Specials/x.mkv' -> 0, else None"""
+    if "/" not in rel:
+        return None
+    folder = rel.split("/")[0].strip()
+    if folder.lower() == "specials":
+        return 0
+    found = SEASON_DIR.match(folder)
+    return int(found.group(1)) if found else None
+
+
+def _default_roles(item_id, kind):
     path = absolute(item_id)
     base = path if os.path.isdir(path) else os.path.dirname(path)
     videos = _contents(path)[0]
@@ -478,7 +507,7 @@ def plan(item_id, values, roles=None, editions=None, typed=None, selected=None):
     job = _fake_job(values["title"], values["year"], values["kind"], values["imdb_id"])
     videos = _contents(source)[0]
     chosen = roles or {}
-    roles = default_roles(item_id, values["kind"])
+    roles = default_roles(item_id, values["kind"], values.get("season"))
     roles.update({rel: role for rel, role in chosen.items() if rel in roles and role in ROLES})
     old_stem = os.path.splitext(os.path.basename(source))[0] if os.path.isfile(source) else os.path.basename(source)
     old_stem = COPY_SUFFIX.sub("", old_stem)
@@ -605,25 +634,48 @@ def _disc_keys(base):
     """
     {file relative to base: (disc number, job id, title number)} for files A2RM jobs filed here. A folder
     with several discs' episodes is numbered disc by disc (C57: sorting "title 0", "title 0 (2)", "title 1"...
-    across two discs made their episodes alternate).
+    across two discs made their episodes alternate). The disc number comes from the job's label (the record's,
+    else the database's); a job with none (a re-rip "not identified") goes by job id among the others: just
+    before the next later job with a disc number, else just after the last earlier one.
     """
     from arm.automation import organize
-    keys = {}
     folder = os.path.join(store.base_dir(), "jobs")
     if not os.path.isdir(folder):
-        return keys
+        return {}
     prefix = os.path.normpath(base) + os.sep
+    found = {}  # job id: [disc or None, [(rel, title)]]
     for name in os.listdir(folder):
         if not name.endswith(".json") or not name[:-5].isdigit():
             continue
         data = store.load_job(int(name[:-5]))
-        disc = organize.season_and_disc(data.get("label") or "")[1]
+        files = []
         for entry in data.get("files") or []:
             path = os.path.normpath(entry.get("file") or "")
             if path.startswith(prefix) and entry.get("tid") is not None:
-                keys[os.path.relpath(path, base).replace("\\", "/")] = (
-                    disc if disc is not None else 9999, int(name[:-5]), int(entry["tid"]))
+                files.append((os.path.relpath(path, base).replace("\\", "/"), int(entry["tid"])))
+        if files:
+            found[int(name[:-5])] = [organize.season_and_disc(data.get("label") or "")[1], files]
+    for job_id in [job_id for job_id, (disc, _f) in found.items() if disc is None]:
+        found[job_id][0] = organize.season_and_disc(_db_label(job_id))[1]
+    known = sorted((job_id, disc) for job_id, (disc, _f) in found.items() if disc is not None)
+    keys = {}
+    for job_id, (disc, files) in found.items():
+        if disc is None:
+            later = [d for j, d in known if j > job_id]
+            earlier = [d for j, d in known if j < job_id]
+            disc = later[0] - 0.5 if later else (earlier[-1] + 0.5 if earlier else 9999)
+        for rel, tid in files:
+            keys[rel] = (disc, job_id, tid)
     return keys
+
+
+def _db_label(job_id):
+    try:
+        from arm.models.job import Job
+        job = Job.query.get(job_id)
+        return job.label if job else ""
+    except Exception:  # noqa: BLE001 - no database (tests, tools): no label
+        return ""
 
 
 def episode_sort_key(keys):
