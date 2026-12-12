@@ -516,7 +516,8 @@ def plan(item_id, values, roles=None, editions=None, typed=None, selected=None):
         names = _movie_names(videos, roles, job, old_stem, naming, editions)
     else:
         editions = {}
-        sort_key = episode_sort_key(_disc_keys(base))
+        sort_key = episode_sort_key(_disc_keys(base), [rel for rel in videos if roles.get(rel) == "episode"],
+                                    values["season"])
         names = _tv_names(videos, roles, job, values, naming, sort_key)
     picked = [rel for rel in videos if selected is None or rel in set(selected)]
     if not picked:
@@ -632,41 +633,34 @@ def _edition(stem, old_stem, name):
 
 def _disc_keys(base):
     """
-    {file relative to base: (disc number, job id, title number)} for files A2RM jobs filed here. A folder
-    with several discs' episodes is numbered disc by disc (C57: sorting "title 0", "title 0 (2)", "title 1"...
-    across two discs made their episodes alternate). The disc number comes from the job's label (the record's,
-    else the database's); a job with none (a re-rip "not identified") goes by job id among the others: just
-    before the next later job with a disc number, else just after the last earlier one.
+    {file relative to base: (disc number or None, job id, title number)} for files A2RM jobs filed here (C57).
+    The disc number comes from the job's label: the record's, else the database's. episode_sort_key orders them.
     """
     from arm.automation import organize
     folder = os.path.join(store.base_dir(), "jobs")
     if not os.path.isdir(folder):
         return {}
     prefix = os.path.normpath(base) + os.sep
-    found = {}  # job id: [disc or None, [(rel, title)]]
+    keys = {}
     for name in os.listdir(folder):
         if not name.endswith(".json") or not name[:-5].isdigit():
             continue
-        data = store.load_job(int(name[:-5]))
-        files = []
-        for entry in data.get("files") or []:
-            path = os.path.normpath(entry.get("file") or "")
-            if path.startswith(prefix) and entry.get("tid") is not None:
-                files.append((os.path.relpath(path, base).replace("\\", "/"), int(entry["tid"])))
-        if files:
-            found[int(name[:-5])] = [organize.season_and_disc(data.get("label") or "")[1], files]
-    for job_id in [job_id for job_id, (disc, _f) in found.items() if disc is None]:
-        found[job_id][0] = organize.season_and_disc(_db_label(job_id))[1]
-    known = sorted((job_id, disc) for job_id, (disc, _f) in found.items() if disc is not None)
-    keys = {}
-    for job_id, (disc, files) in found.items():
+        job_id = int(name[:-5])
+        data = store.load_job(job_id)
+        files = [(relative_to(entry["file"], base), int(entry["tid"])) for entry in data.get("files") or []
+                 if os.path.normpath(entry.get("file") or "").startswith(prefix) and entry.get("tid") is not None]
+        if not files:
+            continue
+        disc = organize.season_and_disc(data.get("label") or "")[1]
         if disc is None:
-            later = [d for j, d in known if j > job_id]
-            earlier = [d for j, d in known if j < job_id]
-            disc = later[0] - 0.5 if later else (earlier[-1] + 0.5 if earlier else 9999)
+            disc = organize.season_and_disc(_db_label(job_id))[1]
         for rel, tid in files:
             keys[rel] = (disc, job_id, tid)
     return keys
+
+
+def relative_to(path, base):
+    return os.path.relpath(os.path.normpath(path), base).replace("\\", "/")
 
 
 def _db_label(job_id):
@@ -678,10 +672,44 @@ def _db_label(job_id):
         return ""
 
 
-def episode_sort_key(keys):
-    """Files a job filed: by disc, job, title; then the rest by SxxEyy / MakeMKV title number / name"""
+def episode_sort_key(keys, episodes=None, season=None):
+    """
+    The order episodes are numbered in. When every file being numbered (episodes; default: all in keys) has a
+    job record with a disc number: by disc, job, title (C57: two discs' "title 0", "title 0 (2)"... alternated).
+    Otherwise files with an SxxEyy name keep that order (a box set ripped out of order, files moved in from
+    elsewhere; names of another season than the one being numbered go after), then files a job filed by disc,
+    job, title, a job with no disc number placed by job id among those jobs (a re-rip "not identified"), then
+    the rest by MakeMKV title number / name.
+    """
+    scope = list(keys) if episodes is None else list(episodes)
+    try:
+        season = int(season) if str(season if season is not None else "").strip() else None
+    except (TypeError, ValueError):
+        season = None
+    complete = bool(scope) and all(rel in keys and keys[rel][0] is not None for rel in scope)
+    jobs = {keys[rel][1]: keys[rel][0] for rel in scope if rel in keys}
+    known = sorted((job_id, disc) for job_id, disc in jobs.items() if disc is not None)
+    discs = {}
+    for job_id, disc in jobs.items():
+        if disc is None:
+            later = [d for j, d in known if j > job_id]
+            earlier = [d for j, d in known if j < job_id]
+            disc = earlier[-1] + 0.5 if earlier else (later[0] - 0.5 if later else 9999)
+        discs[job_id] = disc
+
     def key(rel):
-        return (0,) + keys[rel] if rel in keys else (1,) + _episode_order(rel)
+        if complete and rel in keys:
+            return 0, keys[rel][0], keys[rel][1], keys[rel][2], ""
+        name = os.path.basename(rel)
+        numbered = EPISODE_NAME.search(name)
+        if numbered:
+            other = season is not None and int(numbered.group(1)) != season
+            return 1, other, int(numbered.group(1)), int(numbered.group(2)), name
+        if rel in keys:
+            job_id = keys[rel][1]
+            return 2, discs.get(job_id, 9999), job_id, keys[rel][2], ""
+        tid = TID.search(name)
+        return 3, 0, int(tid.group(1)) if tid else 999, 0, name
     return key
 
 

@@ -112,7 +112,8 @@ def editor_context(item_id, found=None, values=None, roles=None, preview=None, e
     base = library.absolute(found["id"])
     base = base if os.path.isdir(base) else os.path.dirname(base)
     editions = library.current_editions(found["id"], roles) if editions is None else editions
-    order = library.episode_sort_key(library._disc_keys(base))  # the order episodes are numbered in (C57)
+    order = library.episode_sort_key(library._disc_keys(base),  # the order episodes are numbered in (C57)
+                                     [rel for rel, role in roles.items() if role == "episode"], values.get("season"))
     file_list = [{"rel": rel, "role": role, "size": size_text(max(0, library._size(os.path.join(base, rel)))),
                   "edition": editions.get(rel, ""),
                   # C43: the box starts with the current name (no extension); C64: ticked unless you unticked it
