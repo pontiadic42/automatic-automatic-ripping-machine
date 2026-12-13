@@ -160,14 +160,14 @@ class TestEditorPage(LibraryCase):
         page = self.client.get("/library/files/item", query_string={"id": SHOW_DIR}).get_data(as_text=True)
         self.assertIn('name="pick_0" value="1" class="lib-pick-one" checked', page)
         self.assertIn('<option value="typed" >Type a name</option>', page)
-        self.assertIn('name="typed_0" class="lib-typed" value="Doctor Who - title 0"', page)
+        self.assertIn('value="Doctor Who - title 0" maxlength="200" data-built="Doctor Who - title 0"', page)
         self.assertIn('name="folder"', page)
 
     def test_preview_and_apply_only_the_ticked_row_with_a_typed_name(self):
         form = self.form(pick_1="1", role_1="typed", typed_1="Season 09/Doctor Who S09E12 - Hell Bent")
         preview = self.client.post("/library/files/item", data=form).get_data(as_text=True)
         self.assertIn("Season 09/Doctor Who S09E12 - Hell Bent.mkv", preview)
-        self.assertNotIn("S09E11", preview)  # unticked
+        self.assertNotIn("S09E11.mkv", preview)  # unticked: not moved (its name box does show S09E11, C67)
         self.assertIn('value="Season 09/Doctor Who S09E12 - Hell Bent"', preview)  # the typed name survives
         self.client.post("/library/files/item", data=dict(form, action="apply"))
         self.assertTrue(self.exists(f"{SHOW_DIR}/Season 09/Doctor Who S09E12 - Hell Bent.mkv"))

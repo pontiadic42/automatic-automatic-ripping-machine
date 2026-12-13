@@ -24,13 +24,54 @@
         if (choice.value === "other") { text.focus(); }
     }
 
-    // C43: "Type a name" shows the name box in that row
-    function showTyped(role) {
-        const row = role.closest("tr");
-        const text = row && row.querySelector(".lib-typed");
-        if (!text) { return; }
-        text.style.display = role.value === "typed" ? "" : "none";
-        if (role.value === "typed") { text.focus(); text.select(); }
+    // C67: every row has a name box. Typing a name of your own makes the row "Type a name"; Reset or picking
+    // another role puts A2RM's name back.
+    function rowParts(el) {
+        const row = el.closest("tr");
+        return row ? {box: row.querySelector(".lib-typed"), role: row.querySelector(".lib-role"),
+                      reset: row.querySelector(".lib-reset")} : null;
+    }
+
+    function markOwn(parts, own) {
+        parts.box.classList.toggle("lib-own", own);
+        if (parts.reset) { parts.reset.style.display = own ? "" : "none"; }
+    }
+
+    function typedInput(box) {
+        const parts = rowParts(box);
+        if (!parts || !parts.role) { return; }
+        const own = box.value.trim() !== (box.dataset.built || "");
+        if (own && parts.role.value !== "typed") {
+            parts.role.dataset.was = parts.role.value;
+            parts.role.value = "typed";
+        } else if (!own && parts.role.value === "typed") {
+            parts.role.value = parts.role.dataset.was || box.dataset.autoRole || "keep";
+        }
+        markOwn(parts, own);
+    }
+
+    function roleChanged(role) {
+        const parts = rowParts(role);
+        if (!parts || !parts.box) { return; }
+        if (role.value === "typed") {
+            markOwn(parts, true);
+            parts.box.focus();
+            parts.box.select();
+        } else {
+            parts.box.value = parts.box.dataset.built || "";
+            markOwn(parts, false);
+        }
+    }
+
+    function resetName(button) {
+        const parts = rowParts(button);
+        if (!parts) { return; }
+        parts.box.value = parts.box.dataset.built || "";
+        if (parts.role && parts.role.value === "typed") {
+            parts.role.value = parts.role.dataset.was || parts.box.dataset.autoRole || "keep";
+        }
+        markOwn(parts, false);
+        tickRow(button);
     }
 
     // C64: tick boxes. The header box ticks all / none and shows whether every row is ticked.
@@ -61,7 +102,7 @@
         const target = event.target;
         if (target.classList.contains("lib-kind")) { showTv(target.closest(".arm-lib-editor")); }
         if (target.classList.contains("lib-edition-choice")) { showEditionText(target); }
-        if (target.classList.contains("lib-role")) { showTyped(target); }
+        if (target.classList.contains("lib-role")) { roleChanged(target); }
         if (target.classList.contains("lib-pick-all")) {
             const editor = target.closest(".arm-lib-editor");
             editor.querySelectorAll(".lib-pick-one").forEach(function (box) { box.checked = target.checked; });
@@ -73,10 +114,13 @@
     });
 
     document.addEventListener("input", function (event) {
+        if (event.target.matches(".lib-typed")) { typedInput(event.target); }
         if (event.target.matches(".lib-typed, .lib-edition-text")) { tickRow(event.target); }
     });
 
     document.addEventListener("click", function (event) {
+        const reset = event.target.closest(".arm-lib-editor .lib-reset");
+        if (reset) { resetName(reset); return; }
         const searchBtn = event.target.closest(".lib-search");
         if (searchBtn) {
             const editor = searchBtn.closest(".arm-lib-editor");

@@ -332,18 +332,55 @@ def _is_play_all(title, remaining):
     return True
 
 
+PLAYALL_PARTS_MAX = 16  # more titles than this: don't look for the play-all's parts (2^n combinations)
+NOT_IN_PLAYALL = 0.85  # a title outside the play-all is an extra when shorter than this x its shortest part
+
+
+def play_all_parts(title, others):
+    """
+    The titles a play-all is made of (C65): the one set of 2+ other titles whose lengths add up to its length
+    (within ~2.5%), or None when no set or more than one set does.
+    """
+    others = [t for t in others if t is not title and t.seconds < title.seconds]
+    if not 2 <= len(others) <= PLAYALL_PARTS_MAX:
+        return None
+    tolerance = max(10, PLAYALL_TOLERANCE * title.seconds)
+    found = []
+
+    def walk(start, chosen, total):
+        if len(found) > 1:
+            return
+        if len(chosen) >= 2 and abs(total - title.seconds) <= tolerance:
+            found.append(list(chosen))
+        for index in range(start, len(others)):
+            if total + others[index].seconds <= title.seconds + tolerance:
+                chosen.append(others[index])
+                walk(index + 1, chosen, total + others[index].seconds)
+                chosen.pop()
+    walk(0, [], 0)
+    return found[0] if len(found) == 1 else None
+
+
 def analyze_series(titles):
-    """TV discs: episodes in disc order, minus play-all titles and copies"""
+    """
+    TV discs: episodes in disc order, minus play-all titles and copies. When a play-all is made of exactly
+    one set of titles, a title outside it that's clearly shorter than its parts is an extra (C65: a disc with
+    three 42-min episodes in the play-all and 27- and 29-min featurettes).
+    """
     decisions = {}
     remaining = _dedupe(_split_short(titles, decisions), decisions)
     skip_dupes = settings.get("SKIP_DUPLICATE_TITLES")
-    episodes = []
+    episodes, parts = [], set()
     for title in remaining:
         if _is_play_all(title, remaining):
             decisions[title.tid] = _decision(title, "playall", not skip_dupes, "Play all",
                                              "Plays several other titles back to back")
+            found = play_all_parts(title, remaining)
+            parts.update(t.tid for t in found or [])
         else:
             episodes.append(title)
+    parts &= {t.tid for t in episodes}
+    shortest_part = min((t.seconds for t in episodes if t.tid in parts), default=0)
     if episodes:
         lengths = sorted(t.seconds for t in episodes)
         median = lengths[len(lengths) // 2]
@@ -353,8 +390,13 @@ def analyze_series(titles):
                 decisions[title.tid] = _decision(title, "extra", True, title.name.strip() or f"Extra {number}",
                                                  "Much shorter than the episodes")
                 number += 1
+            elif parts and title.tid not in parts and title.seconds < NOT_IN_PLAYALL * shortest_part:
+                decisions[title.tid] = _decision(title, "extra", True, title.name.strip() or f"Extra {number}",
+                                                 "Not part of the play-all, and shorter than its episodes")
+                number += 1
             else:
-                decisions[title.tid] = _decision(title, "episode", True, "", "Episode-length title")
+                decisions[title.tid] = _decision(title, "episode", True, "", "Episode-length title"
+                                                 + (" in the play-all" if title.tid in parts else ""))
     return decisions
 
 

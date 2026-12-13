@@ -112,12 +112,16 @@ def editor_context(item_id, found=None, values=None, roles=None, preview=None, e
     base = library.absolute(found["id"])
     base = base if os.path.isdir(base) else os.path.dirname(base)
     editions = library.current_editions(found["id"], roles) if editions is None else editions
+    auto = library.default_roles(found["id"], values.get("kind") or "movie", values.get("season"))
+    built = library.built_names(found["id"], values, roles, editions)  # C67: the name boxes start with these
     order = library.episode_sort_key(library._disc_keys(base),  # the order episodes are numbered in (C57)
                                      [rel for rel, role in roles.items() if role == "episode"], values.get("season"))
     file_list = [{"rel": rel, "role": role, "size": size_text(max(0, library._size(os.path.join(base, rel)))),
                   "edition": editions.get(rel, ""),
-                  # C43: the box starts with the current name (no extension); C64: ticked unless you unticked it
-                  "typed": typed.get(rel) or os.path.splitext(rel)[0],
+                  # C67: every row's box shows the new name: yours for "Type a name", else the built one (C43)
+                  "built": built.get(rel) or os.path.splitext(rel)[0], "auto_role": auto.get(rel, "keep"),
+                  "typed": (typed.get(rel) if role == "typed" else "") or built.get(rel) or os.path.splitext(rel)[0],
+                  # C64: ticked unless you unticked it
                   "picked": selected is None or rel in selected,
                   # lengths tell the cuts apart; ffprobe only for the main movie and its versions
                   "length": length_text(organize.duration_seconds(os.path.join(base, rel)))

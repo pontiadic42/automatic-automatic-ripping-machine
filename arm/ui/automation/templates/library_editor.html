@@ -53,9 +53,11 @@
                         <input type="checkbox" name="pick_{{ loop.index0 }}" value="1" class="lib-pick-one" {{ "checked" if f.picked }}
                                aria-label="Change {{ f.rel }}"> {{ f.rel }}</label>
                         <input type="hidden" name="file_{{ loop.index0 }}" value="{{ f.rel }}">
-                        <input type="text" name="typed_{{ loop.index0 }}" class="lib-typed" value="{{ f.typed }}" maxlength="200"
-                               aria-label="New name for {{ f.rel }}" placeholder="New name (folder/name allowed)"
-                               style="{{ '' if f.role == 'typed' else 'display:none' }}"></td>
+                        <span class="lib-name"><input type="text" name="typed_{{ loop.index0 }}" class="lib-typed{{ ' lib-own' if f.role == 'typed' }}"
+                               value="{{ f.typed }}" maxlength="200" data-built="{{ f.built }}" data-auto-role="{{ f.auto_role }}"
+                               aria-label="New name for {{ f.rel }}" placeholder="New name (folder/name allowed)">
+                        <button type="button" class="lib-reset" style="{{ '' if f.role == 'typed' else 'display:none' }}"
+                                title="Back to the name A2RM gives it">Reset</button></span></td>
                         <td style="white-space:nowrap">{{ f.size }}</td>
                         <td style="white-space:nowrap">{{ f.length }}</td>
                         <td><select name="role_{{ loop.index0 }}" class="lib-role">
@@ -74,8 +76,10 @@
                 {% endfor %}
                 </tbody>
             </table>
-            <p class="arm-muted" style="font-size:13px">Only ticked files change; unticked ones stay exactly as they are. Changing a row ticks it.
-                "Type a name" uses your name as it is (the extension is kept; "extras/Behind the scenes" puts it in a sub-folder).
+            <p class="arm-muted" style="font-size:13px">The box under each file is its new name: type in it to name it yourself
+                (the extension is kept; "extras/Behind the scenes" puts it in a sub-folder), Reset goes back to A2RM's name.
+                Preview updates the names after you change the season, first episode or a row's "Is".
+                Only ticked files change; unticked ones stay exactly as they are. Changing a row ticks it.
                 Subtitles and pictures named after a video move with it. Other files keep their place in the folder (when every file is ticked).</p>
             <p class="arm-muted lib-movie" style="font-size:13px">A label goes at the end of the movie's file name, e.g. "Title (Year) - Extended cut", so Jellyfin shows the files as versions of one movie. It's used for the main movie and other versions. An other version with no label keeps the label in its name (or "Version 2").</p>
         </div>

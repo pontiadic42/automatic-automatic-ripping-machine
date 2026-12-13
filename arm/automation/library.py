@@ -303,10 +303,39 @@ def defaults(item):
                           imdb_id=job.imdb_id or "")
             choice = store.load_job(job.job_id).get("tv_season") or {}
             if choice.get("season") is not None:
-                values.update(season=choice["season"], first_episode=choice.get("first_episode"))
+                values.update(season=choice["season"],
+                              first_episode=folder_first_episode(item["id"], job.job_id, choice["season"],
+                                                                 choice.get("first_episode")))
     path = absolute(item["id"])
     values["imdb_id"] = values["imdb_id"] or nfo_ids(path if os.path.isdir(path) else os.path.dirname(path))
     return values
+
+
+def folder_first_episode(item_id, job_id, season, first):
+    """
+    The first episode for the whole folder, from a job's first episode (C66). The form numbers every episode
+    file in the folder, so when other discs' episodes come first (Arrow disc 5 = E21 after discs 2-4's
+    E06-E20), the number goes back by that many files: 21 - 15 = 6. Unchanged when this job's files come first
+    or the folder has only this job's episodes.
+    """
+    try:
+        first = int(first)
+    except (TypeError, ValueError):
+        return first
+    try:
+        path = absolute(item_id)
+        base = path if os.path.isdir(path) else os.path.dirname(path)
+        roles = default_roles(item_id, "series", season)
+        episodes = [rel for rel, role in roles.items() if role == "episode"]
+        keys = _disc_keys(base)
+        order = sorted(episodes, key=episode_sort_key(keys, episodes, season))
+        mine = [index for index, rel in enumerate(order) if keys.get(rel, (None, None))[1] == job_id]
+    except (OSError, LibraryError) as error:
+        logging.info(f"Library: couldn't work out the folder's first episode: {error}")
+        return first
+    if not mine or len(mine) == len(order):
+        return first
+    return max(1, first - mine[0])
 
 
 # ---------------------------------------------------------------- plan
@@ -483,7 +512,7 @@ def clean_typed(typed, roles):
     return clean
 
 
-def plan(item_id, values, roles=None, editions=None, typed=None, selected=None):
+def plan(item_id, values, roles=None, editions=None, typed=None, selected=None, check=True):
     """
     What renaming/moving this item would do.
     :param values: kind (movie|series), title, year, imdb_id, season, first_episode (TV), folder (a typed
@@ -494,7 +523,9 @@ def plan(item_id, values, roles=None, editions=None, typed=None, selected=None):
     :param typed: {file relative to the item: the name typed for it} for files whose role is "typed" (C43)
     :param selected: the video files to change (C64); None = all. The others stay exactly where they are;
         episode numbers still count them, so a ticked file gets the number it would get with all ticked.
-    :return: {"item", "target", "moves": [{"from", "to", "role"}], "same": [...], "notes": [...]}
+    :param check: compare episode numbers and lengths with TMDb (notes); off for the name boxes (C67)
+    :return: {"item", "target", "moves": [{"from", "to", "role"}], "same": [...], "notes": [...],
+        "names": {video: its new name in the target folder}}
     """
     from arm.automation import naming
     values = _clean_values(values)
@@ -523,7 +554,7 @@ def plan(item_id, values, roles=None, editions=None, typed=None, selected=None):
     if not picked:
         raise LibraryError("Tick at least one file to change.")
     notes = []
-    if values["kind"] == "series" and values["season"] is not None:
+    if check and values["kind"] == "series" and values["season"] is not None:
         episodes = sorted((rel for rel in videos if roles.get(rel) == "episode"), key=sort_key)
         notes += _check_episodes(values, job, names, episodes, base, naming, set(picked))
     if values["kind"] == "series" and values["season"] is None and any(r == "episode" for r in roles.values()):
@@ -553,7 +584,23 @@ def plan(item_id, values, roles=None, editions=None, typed=None, selected=None):
     return {"item": item_id.strip("/"), "values": values, "roles": roles, "editions": editions,
             "typed": typed, "selected": None if whole else picked, "whole": whole,
             "target": relative(target_dir),
-            "moves": moves, "same": same, "drop": drop, "notes": notes}
+            "moves": moves, "same": same, "drop": drop, "notes": notes,
+            "names": {rel: names.get(rel, rel) for rel in videos}}
+
+
+def built_names(item_id, values, roles=None, editions=None):
+    """
+    {video: the name A2RM would give it, without the extension} for the name boxes (C67): from the roles,
+    with a typed name's row taken back to its automatic role. {} when the form can't be planned yet.
+    """
+    kind = (values or {}).get("kind") or "movie"
+    auto = default_roles(item_id, kind, (values or {}).get("season"))
+    roles = {rel: (auto.get(rel, "keep") if role == "typed" else role) for rel, role in (roles or auto).items()}
+    try:
+        result = plan(item_id, values, roles, editions, check=False)
+    except LibraryError:
+        return {}
+    return {rel: os.path.splitext(name)[0] for rel, name in result["names"].items()}
 
 
 def _other_files(source, target_dir, lists):

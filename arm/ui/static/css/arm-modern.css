@@ -384,6 +384,12 @@ html[data-theme="dark"] { --arm-hero-shade: rgba(20, 22, 26, .86); }
 .arm-lib-table .lib-pick input { margin-top: 2px; flex: none; }
 .arm-lib-table tr.lib-unpicked td { opacity: .55; }
 .arm-lib-table .lib-typed { display: block; width: 100%; min-width: 220px; margin-top: 4px; }
+/* C67: a name you typed stands out; Reset sits next to it */
+.lib-name { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.lib-name .lib-typed { flex: 1; margin-top: 0; }
+.lib-typed.lib-own { border-color: var(--arm-accent, #2f6fde); font-weight: 600; }
+.lib-reset { background: none; border: 0; padding: 0 2px; color: var(--arm-accent, #2f6fde); cursor: pointer;
+    font-size: 12px; text-decoration: underline; }
 
 /* C47: Scan a case */
 .arm-link { background: none; border: 0; padding: 0; color: var(--arm-accent); font: inherit; cursor: pointer; text-decoration: underline; }
