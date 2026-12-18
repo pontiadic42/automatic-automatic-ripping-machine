@@ -429,6 +429,12 @@ CONFIDENCE_SKIP_WAIT_ABOVE: 90
 # MANUAL_WAIT_TIME.
 LOW_CONFIDENCE_WAIT_TIME: 900
 
+# AUTOLINK_MIN
+# Scan and link: link at this score.
+# Library > Files > Scan and link files the items no job tracks whose TMDb match scores at least this
+# (0-100, from the name, the year and the length). Lower ones are only listed.
+AUTOLINK_MIN: 85
+
 # LOW_CONFIDENCE_ACTION
 # When nobody answers.
 # Low confidence and the wait ran out: unidentified = rip as usual but file it under

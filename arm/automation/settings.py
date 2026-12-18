@@ -58,6 +58,9 @@ SCHEMA = (
     Setting("LOW_CONFIDENCE_WAIT_TIME", 900, "int", "identify", "Wait for low confidence (seconds)",
             "How long to wait for you when the score is low. After that A2RM rips with its best guess. "
             "0 = use MANUAL_WAIT_TIME."),
+    Setting("AUTOLINK_MIN", 85, "int", "identify", "Scan and link: link at this score",
+            "Library > Files > Scan and link files the items no job tracks whose TMDb match scores at least this "
+            "(0-100, from the name, the year and the length). Lower ones are only listed."),
     Setting("LOW_CONFIDENCE_ACTION", "unidentified", "choice", "identify", "When nobody answers",
             "Low confidence and the wait ran out: unidentified = rip as usual but file it under "
             "unidentified/<label> (job N)/ with stills to help you recognise it, and move it when you accept or "

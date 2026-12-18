@@ -11,7 +11,7 @@ import os
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from flask_login import login_required
 
-from arm.automation import library, organize
+from arm.automation import autolink, library, organize, settings
 
 route_library_files = Blueprint('route_library_files', __name__, template_folder='templates',
                                 static_folder='../static')
@@ -37,6 +37,12 @@ def files():
             if action == "undo":
                 entry = library.undo(request.form.get("entry", type=int))
                 flash(f"Undone: {entry['summary']}", "success")
+            elif action == "autolink":
+                dry_run = bool(request.form.get("dry_run"))
+                autolink.start(dry_run)
+                flash("Checking the items no job tracks" + (" (nothing is changed)." if dry_run else
+                      "; sure matches are filed as they're found."), "info")
+                return redirect(url_for("route_library_files.files", filter=request.args.get("filter")) + "#autolink")
             elif action == "empty_trash":
                 flash(f"Trash emptied ({library.empty_trash()} item(s) deleted for good).", "success")
         except library.LibraryError as error:
@@ -52,7 +58,28 @@ def files():
     trash_count, trash_bytes = library.trash_size()
     return render_template("library_files.html", r=result, counts=counts, filters=FILTERS, selected=selected,
                            size_text=size_text, trash_count=trash_count, trash_size=size_text(trash_bytes),
-                           history=library.history()[:15], root=library.completed())
+                           history=library.history()[:15], root=library.completed(), link=_link_view(),
+                           link_min=settings.get("AUTOLINK_MIN"))
+
+
+LINK_ORDER = ("linked_now", "sure", "failed", "unsure", "none", "linked", "skip")
+LINK_TEXT = {"linked_now": "Linked", "sure": "Would link", "failed": "Not linked", "unsure": "Not sure",
+             "none": "No match", "linked": "Already linked", "skip": "Skipped"}
+
+
+def _link_view():
+    """The last Scan and link, for the page: counts and the results, linked ones first (C69)"""
+    state = autolink.current()
+    if not state:
+        return None
+
+    def order(result):
+        return LINK_ORDER.index(result["status"]) if result["status"] in LINK_ORDER else 99, result["name"].lower()
+
+    results = sorted(state.get("results") or [], key=order)
+    counts = autolink.summary(state)
+    return dict(state, results=results, counts=[(LINK_TEXT[s], counts[s]) for s in LINK_ORDER if counts.get(s)],
+                text=LINK_TEXT)
 
 
 def _form_values():

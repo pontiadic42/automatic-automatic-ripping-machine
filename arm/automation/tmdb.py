@@ -101,12 +101,12 @@ def season_choices(imdb_id):
     return sorted(seasons, key=lambda s: (s["number"] == 0, s["number"]))
 
 
-def search_movies(query, limit=8):
-    """Search results with their runtimes (one extra call per result)"""
+def search_movies(query, limit=8, year=None):
+    """Search results with their runtimes (one extra call per result); year: only films released that year"""
     query = re.sub(r"\s+", " ", str(query or "")).strip()
     if len(query) < 2:
         return []
-    data = _get("/search/movie", query=query) or {}
+    data = _get("/search/movie", query=query, **({"primary_release_year": year} if year else {})) or {}
     results = []
     for item in (data.get("results") or [])[:limit]:
         details = movie_details(item["id"]) or {}
@@ -127,12 +127,12 @@ def tv_imdb_id(tmdb_id):
     return (_get(f"/tv/{int(tmdb_id)}/external_ids") or {}).get("imdb_id")
 
 
-def search_tv(query, limit=5):
-    """TV show search results (title, first-air year, imdb id, poster)"""
+def search_tv(query, limit=5, year=None):
+    """TV show search results (title, first-air year, imdb id, poster); year: first aired that year"""
     query = re.sub(r"\s+", " ", str(query or "")).strip()
     if len(query) < 2:
         return []
-    data = _get("/search/tv", query=query) or {}
+    data = _get("/search/tv", query=query, **({"first_air_date_year": year} if year else {})) or {}
     return [{
         "tmdb_id": item["id"],
         "title": item.get("name") or "",

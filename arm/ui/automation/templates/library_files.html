@@ -13,6 +13,49 @@
         <span class="arm-search"><input type="search" id="libSearch" placeholder="Filter by name" aria-label="Filter by name"></span>
     </div>
 
+    <section class="arm-card arm-auto-group" id="autolink">
+        <h2>Scan and link</h2>
+        <p style="font-size:13px">Finds the TMDb title of each item that isn't from an A2RM job, from its name, year and
+            length. Sure matches (score {{ link_min }} or more,
+            nothing else close) are filed like a new rip: renamed to TMDb's title, moved to movies or TV, .nfo with the
+            ids, Jellyfin told. Each one is in Recent changes and can be undone. The rest are only listed.</p>
+        {% if link and link.status == "running" %}
+            <p><span class="arm-pill">Running</span> Checked {{ link.done }} of {{ link.total }}{{ " (nothing is changed)" if link.dry_run }}.
+                This page refreshes by itself.</p>
+            <script>setTimeout(function () { location.reload(); }, 5000);</script>
+        {% else %}
+            <form method="post" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="autolink">
+                <button class="arm-btn arm-btn-primary" type="submit">Scan and link</button>
+                <label style="font-size:13px"><input type="checkbox" name="dry_run" value="1"> Only show what it would do</label>
+            </form>
+        {% endif %}
+        {% if link and link.results %}
+            <p style="font-size:13px; margin-top:12px">
+                {% if link.status != "running" %}<span class="arm-faint">{{ (link.finished or link.started or "").replace("T", " ") }}{{ " · dry run" if link.dry_run }}{{ " · stopped before the end" if link.status == "stopped" }}:</span>{% endif %}
+                {% for label, count in link.counts %}{{ label }} {{ count }}{{ " · " if not loop.last }}{% endfor %}</p>
+            <div class="arm-lib-wrap"><table class="arm-lib-table">
+                <thead><tr><th>Item</th><th>Best match</th><th>Score</th><th>Why</th><th></th></tr></thead>
+                <tbody>
+                {% for r in link.results %}
+                    <tr>
+                        <td>{{ r.id }}</td>
+                        <td>{% if r.best %}{{ r.best.title }}{% if r.best.year %} ({{ r.best.year }}){% endif %}
+                            <span class="arm-faint">{{ "TV" if r.best.kind == "series" else "movie" }}{% if r.best.imdb_id %} · {{ r.best.imdb_id }}{% endif %}</span>{% else %}<span class="arm-faint">none</span>{% endif %}</td>
+                        <td>{{ r.score }}</td>
+                        <td style="font-size:12px"><span class="arm-pill {{ 'done' if r.status in ['linked_now', 'linked', 'sure'] else 'bad' if r.status == 'failed' else 'warn' if r.status == 'unsure' else '' }}"
+                                style="font-size:11px">{{ link.text.get(r.status, r.status) }}</span>
+                            {% if r.done %}{{ r.done }}.{% elif r.target and r.status == "sure" %}To {{ r.target }}.{% endif %}
+                            <span class="arm-faint">{{ r.reasons|join("; ") }}</span></td>
+                        <td>{% if r.status in ["unsure", "none", "failed"] %}<a class="arm-btn arm-btn-small" href="{{ url_for('route_library_files.item', id=r.id) }}">Fix</a>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table></div>
+        {% endif %}
+    </section>
+
     <section class="arm-card arm-auto-group">
         <div class="arm-lib-wrap"><table class="arm-lib-table" id="libTable">
             <thead><tr><th>Name</th><th>Files</th><th>Size</th><th>Job</th><th>What looks wrong</th><th></th></tr></thead>
