@@ -236,6 +236,14 @@ class TestPage(AutolinkCase):
         self.assertIn("/library/files/item?id=movies/Paul-Blart--Mall-Cop", page)
         self.assertNotIn("/library/files/item?id=movies/John", page)  # no Fix link for a linked one
 
+    def test_the_page_shows_a_started_scan_as_running(self):
+        with patch.object(autolink, "run", side_effect=lambda dry_run: __import__("time").sleep(0.5)):
+            self.client.post("/library/files", data={"action": "autolink"})
+            page = self.client.get("/library/files").get_data(as_text=True)
+            autolink._thread.join()
+        self.assertIn("Listing the items", page)
+        self.assertIn("location.reload()", page)
+
     def test_a_scan_left_running_by_a_restart_shows_as_stopped(self):
         store.update_state(autolink={"status": "running", "done": 3, "total": 9, "results": []})
         self.assertEqual(autolink.current()["status"], "stopped")

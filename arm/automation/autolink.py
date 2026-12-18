@@ -273,4 +273,7 @@ def start(dry_run=False):
                                                      error=str(error)))
 
         _thread = threading.Thread(target=work, name="a2rm-autolink", daemon=True)
+        # shown as running at once (the page reloads before the thread has listed the items)
+        store.update_state(autolink={"status": "running", "dry_run": dry_run, "total": 0, "done": 0, "results": [],
+                                     "started": datetime.datetime.now().isoformat(timespec="seconds")})
         _thread.start()

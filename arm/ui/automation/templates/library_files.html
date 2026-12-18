@@ -20,7 +20,7 @@
             nothing else close) are filed like a new rip: renamed to TMDb's title, moved to movies or TV, .nfo with the
             ids, Jellyfin told. Each one is in Recent changes and can be undone. The rest are only listed.</p>
         {% if link and link.status == "running" %}
-            <p><span class="arm-pill">Running</span> Checked {{ link.done }} of {{ link.total }}{{ " (nothing is changed)" if link.dry_run }}.
+            <p><span class="arm-pill">Running</span> {% if link.total %}Checked {{ link.done }} of {{ link.total }}{% else %}Listing the items{% endif %}{{ " (nothing is changed)" if link.dry_run }}.
                 This page refreshes by itself.</p>
             <script>setTimeout(function () { location.reload(); }, 5000);</script>
         {% else %}
@@ -46,7 +46,7 @@
                         <td>{{ r.score }}</td>
                         <td style="font-size:12px"><span class="arm-pill {{ 'done' if r.status in ['linked_now', 'linked', 'sure'] else 'bad' if r.status == 'failed' else 'warn' if r.status == 'unsure' else '' }}"
                                 style="font-size:11px">{{ link.text.get(r.status, r.status) }}</span>
-                            {% if r.done %}{{ r.done }}.{% elif r.target and r.status == "sure" %}To {{ r.target }}.{% endif %}
+                            {% if r.done %}{{ r.done }}.{% elif r.status == "sure" %}{{ "Name already right; the ids go in an .nfo." if r.target == r.id else "To " ~ r.target ~ "." }}{% endif %}
                             <span class="arm-faint">{{ r.reasons|join("; ") }}</span></td>
                         <td>{% if r.status in ["unsure", "none", "failed"] %}<a class="arm-btn arm-btn-small" href="{{ url_for('route_library_files.item', id=r.id) }}">Fix</a>{% endif %}</td>
                     </tr>
